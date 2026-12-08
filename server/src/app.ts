@@ -6,6 +6,7 @@ import type { AppConfig } from './config';
 import { errorHandler, notFound } from './middleware/errors';
 import { requestLogger } from './middleware/requestLogger';
 import { healthRouter } from './routes/health';
+import { lenderRouter } from './routes/lender';
 import { rateCardRouter } from './routes/rateCard';
 import { traditionalRouter } from './routes/traditional';
 import type { Repo } from './services/repo';
@@ -32,6 +33,7 @@ export function createApp({ repo, config, logRequests = true }: AppDeps): Expres
   app.use('/api', healthRouter());
   app.use('/api', rateCardRouter(repo));
   app.use('/api', traditionalRouter(repo));
+  app.use('/api', lenderRouter(repo, config.jwtSecret));
 
   app.use(notFound);
   app.use(errorHandler);

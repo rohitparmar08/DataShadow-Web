@@ -136,3 +136,49 @@ describe('traditional pre-check', () => {
     expect(res.body.error).toBe('STATEMENT_MISSING_COLUMNS');
   });
 });
+
+describe('lender routes', () => {
+  it('require a token', async () => {
+    expect((await request(app).get('/api/lender/applications')).status).toBe(401);
+    expect((await request(app).get('/api/lender/applications/DS-SEED-001')).status).toBe(401);
+    expect(
+      (
+        await request(app)
+          .patch('/api/lender/applications/DS-SEED-001')
+          .send({ status: 'APPROVED' })
+      ).status,
+    ).toBe(401);
+  });
+
+  it('reject wrong passwords', async () => {
+    const res = await request(app)
+      .post('/api/lender/login')
+      .send({ email: 'lender@example.com', password: 'wrong' });
+    expect(res.status).toBe(401);
+  });
+
+  it('log in, list and update', async () => {
+    const login = await request(app)
+      .post('/api/lender/login')
+      .send({ email: 'lender@example.com', password: 'demo-password' });
+    expect(login.status).toBe(200);
+    const auth = { Authorization: `Bearer ${login.body.token}` };
+
+    const list = await request(app).get('/api/lender/applications?status=PENDING').set(auth);
+    expect(list.status).toBe(200);
+    expect(list.body.total).toBe(1);
+
+    const patch = await request(app)
+      .patch('/api/lender/applications/DS-SEED-001')
+      .set(auth)
+      .send({ status: 'APPROVED', lenderNote: 'Looks good' });
+    expect(patch.status).toBe(200);
+    expect(patch.body.status).toBe('APPROVED');
+
+    const detail = await request(app).get('/api/lender/applications/DS-SEED-001').set(auth);
+    expect(detail.body.lenderNote).toBe('Looks good');
+
+    const missing = await request(app).get('/api/lender/applications/DS-NOPE-999').set(auth);
+    expect(missing.status).toBe(404);
+  });
+});
