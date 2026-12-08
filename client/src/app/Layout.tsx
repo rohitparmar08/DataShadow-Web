@@ -1,4 +1,5 @@
 import { Outlet, useLocation } from 'react-router-dom';
+import { PrivacyPanel, PrivacySheet } from '../components/PrivacyPanel';
 import { TopBar } from '../components/TopBar';
 import { TraditionalBanner } from '../components/TraditionalBanner';
 
@@ -25,7 +26,11 @@ export function Layout() {
             <main id="main" className="min-w-0 lg:col-span-7">
               <Outlet />
             </main>
+            <div className="lg:col-span-5">
+              <PrivacyPanel />
+            </div>
           </div>
+          <PrivacySheet />
         </div>
       )}
     </div>

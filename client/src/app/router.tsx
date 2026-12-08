@@ -1,5 +1,7 @@
 import { createBrowserRouter } from 'react-router-dom';
 import { ApplyPage } from '../pages/ApplyPage';
+import { LenderDashboardPage } from '../pages/LenderDashboardPage';
+import { LenderLoginPage } from '../pages/LenderLoginPage';
 import { NotFoundPage } from '../pages/NotFoundPage';
 import { PlaceholderPage } from '../pages/PlaceholderPage';
 import { ResultPage } from '../pages/ResultPage';
@@ -38,6 +40,8 @@ export const router = createBrowserRouter([
           />
         ),
       },
+      { path: '/lender/login', element: <LenderLoginPage /> },
+      { path: '/lender', element: <LenderDashboardPage /> },
       { path: '*', element: <NotFoundPage /> },
     ],
   },
