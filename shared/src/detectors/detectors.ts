@@ -194,11 +194,27 @@ export interface ScanOptions {
   hint?: string;
 }
 
+const CARD_WORD = /card|credit|debit/gi;
+const ACCOUNT_WORD = /a\/c|account|acct/gi;
+
+function lastIndexOf(re: RegExp, text: string): number {
+  let last = -1;
+  for (const m of text.matchAll(re)) last = m.index ?? last;
+  return last;
+}
+
+// some account numbers pass Luhn by chance; if "account" is the closer keyword, it isn't a card
+function accountBeatsCard(text: string, span: Span, hint: string): boolean {
+  if (hint) return lastIndexOf(ACCOUNT_WORD, hint) >= 0 && lastIndexOf(CARD_WORD, hint) < 0;
+  const before = text.slice(Math.max(0, span.start - CONTEXT_WINDOW), span.start);
+  return lastIndexOf(ACCOUNT_WORD, before) > lastIndexOf(CARD_WORD, before);
+}
+
 export function scanText(text: string, options: ScanOptions = {}): Span[] {
   if (!text) return [];
   const hint = options.hint ?? '';
   const hinted = new Set<DetectorType>();
-  const candidates: Span[] = [];
+  let candidates: Span[] = [];
   for (const d of DETECTORS) {
     for (const span of d.find(text)) {
       if (d.context) {
@@ -209,6 +225,12 @@ export function scanText(text: string, options: ScanOptions = {}): Span[] {
       candidates.push(span);
     }
   }
+  const accounts = candidates.filter(
+    (s) => s.type === 'BANK_ACCOUNT' && accountBeatsCard(text, s, hint),
+  );
+  candidates = candidates.filter(
+    (c) => c.type !== 'CARD' || !accounts.some((a) => c.start < a.end && a.start < c.end),
+  );
   const rank = (t: DetectorType) => (hinted.has(t) ? -1 : PRIORITY.indexOf(t));
   candidates.sort(
     (a, b) =>

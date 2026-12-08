@@ -56,6 +56,13 @@ describe('scanText', () => {
     expect(types('50100123456', 'account_no')).toEqual(['BANK_ACCOUNT']);
   });
 
+  it('keeps a Luhn-valid number as an account when account is the nearer keyword', () => {
+    expect(types('account 50100123456789')).toEqual(['BANK_ACCOUNT']);
+    expect(types('card 4111111111111111')).toEqual(['CARD']);
+    expect(types('account 1234, card 4111111111111111')).toEqual(['CARD']);
+    expect(types('4111111111111111', 'card_no')).toEqual(['CARD']);
+  });
+
   it('prefers Aadhaar over account numbers and phones over accounts', () => {
     expect(types('account 482130675129')).toEqual(['AADHAAR']);
     expect(types('account 9000000001')).toEqual(['PHONE']);
