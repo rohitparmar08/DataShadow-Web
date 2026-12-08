@@ -11,6 +11,7 @@ import { useLiveValues } from '../stores/liveValues';
 import { useDraftPersistence } from '../vault/draft';
 import { useDeferredResults } from '../features/precheck/deferred';
 import { useOutboxFlusher } from '../outbox/outbox';
+import { useReferenceTracker } from '../stores/references';
 import { useEffect } from 'react';
 
 export function Layout() {
@@ -23,6 +24,7 @@ export function Layout() {
   useDraftPersistence();
   useOutboxFlusher();
   useDeferredResults();
+  useReferenceTracker();
   return (
     <div className="min-h-screen">
       <a
