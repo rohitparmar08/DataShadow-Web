@@ -1,4 +1,4 @@
-import { FIELDS } from '@datashadow/shared';
+import { FIELDS, type Mode } from '@datashadow/shared';
 import type { RequestRecord } from '../stores/requestLog';
 
 const SENSITIVE = FIELDS.filter((f) => f.level === 'HIGH' || f.level === 'MEDIUM');
@@ -27,6 +27,16 @@ export function rawSensitiveValuesIn(body: unknown): string[] {
   return found;
 }
 
-export function countRawSensitive(entries: readonly RequestRecord[]): number {
-  return entries.reduce((n, e) => n + rawSensitiveValuesIn(e.body).length, 0);
+export function rawCountFor(e: RequestRecord): number {
+  if (e.blocked || e.guardTest || e.error === 'offline') return 0;
+  if (e.path.startsWith('/api/traditional/')) return rawSensitiveValuesIn(e.body).length;
+  return e.findings.length;
+}
+
+// labelled guard tests and requests stopped in the browser never count: nothing real left.
+// DataShadow modes count only DataShadow requests, so an earlier baseline run doesn't blur the claim
+export function countRawSensitive(entries: readonly RequestRecord[], mode: Mode): number {
+  return entries
+    .filter((e) => (mode === 'TRADITIONAL') === (e.mode === 'TRADITIONAL'))
+    .reduce((n, e) => n + rawCountFor(e), 0);
 }

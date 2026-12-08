@@ -1,11 +1,13 @@
-import { ChevronUp, ListChecks } from 'lucide-react';
+import { ChevronUp } from 'lucide-react';
 import { useEffect, type KeyboardEvent } from 'react';
 import { countRawSensitive } from '../lib/rawCount';
+import { useModeStore } from '../stores/mode';
 import { usePanel, type PanelTab } from '../stores/panel';
 import { useRequestLog } from '../stores/requestLog';
+import { DecisionsTab } from './DecisionsTab';
 import { PayloadsTab } from './PayloadsTab';
 import { XrayTab } from './XrayTab';
-import { EmptyState, cx } from './ui';
+import { cx } from './ui';
 
 const TABS: { id: PanelTab; label: string }[] = [
   { id: 'xray', label: 'X-ray' },
@@ -14,7 +16,8 @@ const TABS: { id: PanelTab; label: string }[] = [
 ];
 
 function RawCounter({ className }: { className?: string }) {
-  const count = useRequestLog((s) => countRawSensitive(s.entries));
+  const mode = useModeStore((s) => s.mode);
+  const count = useRequestLog((s) => countRawSensitive(s.entries, mode));
   return (
     <span
       aria-live="polite"
@@ -72,11 +75,7 @@ function PanelBody() {
       >
         {tab === 'payloads' && <PayloadsTab />}
         {tab === 'xray' && <XrayTab />}
-        {tab === 'decisions' && (
-          <EmptyState icon={ListChecks} title="No decisions yet">
-            In Traditional mode everything is sent raw, so there is nothing to decide.
-          </EmptyState>
-        )}
+        {tab === 'decisions' && <DecisionsTab />}
       </div>
     </div>
   );

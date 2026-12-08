@@ -1,6 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { useModeStore } from '../stores/mode';
 import { useRequestLog } from '../stores/requestLog';
-import { ApiError, api, NetworkUnavailableError, request, toApiError } from './api';
+import { countRawSensitive } from './rawCount';
+import {
+  ApiError,
+  api,
+  NetworkUnavailableError,
+  PiiBlockedError,
+  request,
+  toApiError,
+} from './api';
 
 function jsonResponse(status: number, body: unknown) {
   return new Response(JSON.stringify(body), {
@@ -63,5 +72,40 @@ describe('api', () => {
     );
     for (let i = 0; i < 105; i++) await api.health();
     expect(useRequestLog.getState().entries).toHaveLength(100);
+  });
+
+  it('stops DataShadow requests carrying personal data before fetch', async () => {
+    useModeStore.getState().setMode('BALANCED');
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    const err = await request('/api/ds/quote', {
+      body: { mode: 'BALANCED', nested: [{ id: 'ABCPE1234F' }] },
+    }).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(PiiBlockedError);
+    expect(fetchMock).not.toHaveBeenCalled();
+    const [entry] = useRequestLog.getState().entries;
+    expect(entry).toMatchObject({ blocked: true, bytesSent: 0 });
+    expect(entry?.findings).toEqual([{ path: 'nested[0].id', type: 'PAN' }]);
+    expect(countRawSensitive(useRequestLog.getState().entries, 'BALANCED')).toBe(0);
+  });
+
+  it('lets only the labelled guard test through, and does not count it', async () => {
+    useModeStore.getState().setMode('BALANCED');
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockResolvedValue(
+          jsonResponse(422, { error: 'PII_REJECTED', findings: [{ path: 'x', type: 'PAN' }] }),
+        ),
+    );
+    await expect(api.guardTest({ x: 'ABCPE1234F' })).rejects.toMatchObject({ status: 422 });
+    const [entry] = useRequestLog.getState().entries;
+    expect(entry).toMatchObject({ guardTest: true, status: 422 });
+    expect(entry?.responseBody).toEqual({
+      error: 'PII_REJECTED',
+      findings: [{ path: 'x', type: 'PAN' }],
+    });
+    expect(countRawSensitive(useRequestLog.getState().entries, 'BALANCED')).toBe(0);
   });
 });
