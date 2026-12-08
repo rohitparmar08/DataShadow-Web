@@ -5,9 +5,11 @@ import helmet from 'helmet';
 import type { AppConfig } from './config';
 import { errorHandler, notFound } from './middleware/errors';
 import { requestLogger } from './middleware/requestLogger';
+import { dsRouter } from './routes/ds';
 import { healthRouter } from './routes/health';
 import { lenderRouter } from './routes/lender';
 import { rateCardRouter } from './routes/rateCard';
+import { serverViewRouter } from './routes/serverView';
 import { traditionalRouter } from './routes/traditional';
 import type { Repo } from './services/repo';
 
@@ -34,6 +36,8 @@ export function createApp({ repo, config, logRequests = true }: AppDeps): Expres
   app.use('/api', rateCardRouter(repo));
   app.use('/api', traditionalRouter(repo));
   app.use('/api', lenderRouter(repo, config.jwtSecret));
+  app.use('/api/ds', dsRouter(repo));
+  app.use('/api', serverViewRouter(repo));
 
   app.use(notFound);
   app.use(errorHandler);
