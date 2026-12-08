@@ -2,6 +2,8 @@ import { PrismaClient, type DsApplication, type Prisma } from '@prisma/client';
 import type { QuoteAdjustment, RateCard, RateCardData } from '@datashadow/shared';
 import type { ApplicationRecord, Repo } from './repo';
 
+const json = (v: unknown) => (v ?? undefined) as Prisma.InputJsonValue | undefined;
+
 export function toApplicationRecord(row: DsApplication): ApplicationRecord {
   return {
     publicId: row.publicId,
@@ -62,6 +64,82 @@ export function createPrismaRepo(prisma: PrismaClient): Repo {
           rawProfile: rawProfile as Prisma.InputJsonValue,
           result: result as Prisma.InputJsonValue,
         },
+      });
+    },
+
+    async getTraditional(publicId) {
+      const row = await prisma.traditionalApplication.findUnique({ where: { publicId } });
+      if (!row) return null;
+      return {
+        publicId: row.publicId,
+        rawProfile: row.rawProfile,
+        result: row.result,
+        createdAt: row.createdAt.toISOString(),
+      };
+    },
+
+    async blocklistBucket(prefix) {
+      const rows = await prisma.blocklistEntry.findMany({
+        where: { prefix },
+        select: { hash: true },
+      });
+      return rows.map((r) => r.hash);
+    },
+
+    async saveReceipt(input) {
+      await prisma.receipt.create({
+        data: {
+          applicationPublicId: input.applicationPublicId,
+          endpoint: input.endpoint,
+          mode: input.mode,
+          accepted: input.accepted,
+          bytes: input.bytes,
+          payload: json(input.payload),
+          findings: json(input.findings),
+        },
+      });
+    },
+
+    async receiptsFor(applicationPublicId) {
+      const rows = await prisma.receipt.findMany({
+        where: { applicationPublicId },
+        orderBy: { createdAt: 'asc' },
+      });
+      return rows.map((r) => ({
+        applicationPublicId: r.applicationPublicId,
+        endpoint: r.endpoint,
+        mode: r.mode,
+        accepted: r.accepted,
+        bytes: r.bytes,
+        payload: r.payload,
+        findings: r.findings as { path: string; type: string }[] | null,
+        createdAt: r.createdAt.toISOString(),
+      }));
+    },
+
+    async createApplication(publicId, input) {
+      const existing = await prisma.dsApplication.findUnique({
+        where: { idempotencyKey: input.idempotencyKey },
+      });
+      if (existing) return { record: toApplicationRecord(existing), created: false };
+      try {
+        const row = await prisma.dsApplication.create({
+          data: { ...input, publicId, offerSummary: input.offerSummary as Prisma.InputJsonValue },
+        });
+        return { record: toApplicationRecord(row), created: true };
+      } catch (err) {
+        // two submits with the same key raced; the unique index picked a winner
+        const raced = await prisma.dsApplication.findUnique({
+          where: { idempotencyKey: input.idempotencyKey },
+        });
+        if (raced) return { record: toApplicationRecord(raced), created: false };
+        throw err;
+      }
+    },
+
+    async saveSignal({ smokerBit, existingLoansBit, day }) {
+      await prisma.insightSignal.create({
+        data: { smokerBit, existingLoansBit, day: new Date(`${day}T00:00:00.000Z`) },
       });
     },
 

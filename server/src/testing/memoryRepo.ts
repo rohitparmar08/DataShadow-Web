@@ -1,10 +1,18 @@
 import { defaultRateCard, type QuoteAdjustment, type RateCard } from '@datashadow/shared';
 import { defaultAdjustments } from '../services/adjustments';
-import type { ApplicationRecord, LenderRecord, Repo } from '../services/repo';
+import type {
+  ApplicationRecord,
+  LenderRecord,
+  ReceiptRecord,
+  Repo,
+  TraditionalRecord,
+} from '../services/repo';
 
 export interface MemoryRepo extends Repo {
-  traditional: { publicId: string; rawProfile: unknown; result: unknown }[];
+  traditional: TraditionalRecord[];
   applications: ApplicationRecord[];
+  receipts: ReceiptRecord[];
+  signals: { smokerBit: boolean | null; existingLoansBit: boolean; day: string }[];
 }
 
 export function createMemoryRepo(
@@ -22,15 +30,44 @@ export function createMemoryRepo(
   const lenders = options.lenders ?? [];
   const applications = options.applications ?? [];
   const traditional: MemoryRepo['traditional'] = [];
+  const receipts: ReceiptRecord[] = [];
+  const signals: MemoryRepo['signals'] = [];
+  const keys = new Map<string, string>();
 
   return {
     traditional,
     applications,
+    receipts,
+    signals,
     getLatestRateCard: async () => card,
     getActiveAdjustments: async () => adjustments,
     isBlocklisted: async (hash) => blocklist.has(hash),
     saveTraditional: async (input) => {
-      traditional.push(input);
+      traditional.push({ ...input, createdAt: new Date().toISOString() });
+    },
+    getTraditional: async (id) => traditional.find((t) => t.publicId === id) ?? null,
+    blocklistBucket: async (prefix) => [...blocklist].filter((h) => h.startsWith(prefix)),
+    saveReceipt: async (input) => {
+      receipts.push({ ...input, createdAt: new Date().toISOString() });
+    },
+    receiptsFor: async (id) => receipts.filter((r) => r.applicationPublicId === id),
+    createApplication: async (publicId, { idempotencyKey, ...input }) => {
+      const existingId = keys.get(idempotencyKey);
+      const existing = applications.find((a) => a.publicId === existingId);
+      if (existing) return { record: existing, created: false };
+      const record: ApplicationRecord = {
+        ...input,
+        publicId,
+        status: 'PENDING',
+        lenderNote: null,
+        createdAt: new Date().toISOString(),
+      };
+      applications.push(record);
+      keys.set(idempotencyKey, publicId);
+      return { record, created: true };
+    },
+    saveSignal: async (input) => {
+      signals.push(input);
     },
     findLenderByEmail: async (email) => lenders.find((l) => l.email === email) ?? null,
     listApplications: async ({ status, page, pageSize }) => {

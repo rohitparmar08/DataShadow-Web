@@ -34,6 +34,32 @@ export interface LenderRecord {
   passwordHash: string;
 }
 
+export type NewApplication = Omit<
+  ApplicationRecord,
+  'publicId' | 'status' | 'lenderNote' | 'createdAt'
+> & { idempotencyKey: string };
+
+export interface ReceiptInput {
+  applicationPublicId: string | null;
+  endpoint: string;
+  mode: string;
+  accepted: boolean;
+  bytes: number;
+  payload: unknown;
+  findings: { path: string; type: string }[] | null;
+}
+
+export interface ReceiptRecord extends ReceiptInput {
+  createdAt: string;
+}
+
+export interface TraditionalRecord {
+  publicId: string;
+  rawProfile: unknown;
+  result: unknown;
+  createdAt: string;
+}
+
 export interface ListQuery {
   status?: ApplicationStatus;
   page: number;
@@ -45,6 +71,19 @@ export interface Repo {
   getActiveAdjustments(): Promise<QuoteAdjustment[]>;
   isBlocklisted(hash: string): Promise<boolean>;
   saveTraditional(input: { publicId: string; rawProfile: unknown; result: unknown }): Promise<void>;
+  getTraditional(publicId: string): Promise<TraditionalRecord | null>;
+  blocklistBucket(prefix: string): Promise<string[]>;
+  saveReceipt(input: ReceiptInput): Promise<void>;
+  receiptsFor(applicationPublicId: string): Promise<ReceiptRecord[]>;
+  createApplication(
+    publicId: string,
+    input: NewApplication,
+  ): Promise<{ record: ApplicationRecord; created: boolean }>;
+  saveSignal(input: {
+    smokerBit: boolean | null;
+    existingLoansBit: boolean;
+    day: string;
+  }): Promise<void>;
   findLenderByEmail(email: string): Promise<LenderRecord | null>;
   listApplications(query: ListQuery): Promise<{ items: ApplicationRecord[]; total: number }>;
   getApplication(publicId: string): Promise<ApplicationRecord | null>;
