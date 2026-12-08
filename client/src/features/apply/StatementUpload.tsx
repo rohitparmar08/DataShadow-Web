@@ -1,17 +1,71 @@
-import {
-  formatInr,
-  MAX_STATEMENT_BYTES,
-  StatementError,
-  type EmploymentType,
-} from '@datashadow/shared';
-import { FileSpreadsheet, Upload, X } from 'lucide-react';
+import { formatInr, MAX_STATEMENT_BYTES, type StatementAnalysis } from '@datashadow/shared';
+import { Cpu, FileSpreadsheet, FlaskConical, Upload, X } from 'lucide-react';
 import { useId, useRef, useState, type DragEvent } from 'react';
 import { Button, cx } from '../../components/ui';
-import { readStatement, useApplication } from '../../stores/application';
+import { generateLargeStatement } from '../../dev/largeStatement';
+import { statementFile, useApplication } from '../../stores/application';
+import { useLocalResults } from '../../stores/localResults';
 
-export function StatementUpload({ employmentType }: { employmentType: EmploymentType }) {
+function summaryLine(a: StatementAnalysis, ms: number): string {
+  const emis =
+    a.recurringEmis.length === 0
+      ? 'no EMIs'
+      : a.recurringEmis.length === 1
+        ? `1 EMI of ${formatInr(a.existingEmi)}`
+        : `${a.recurringEmis.length} EMIs totalling ${formatInr(a.existingEmi)}`;
+  return `Analysed in your browser in ${Math.max(1, Math.round(ms))} ms: ${a.monthsCovered} months, verified income ${formatInr(a.verifiedMonthlyIncome)}, ${emis}, ${a.bounceCount} bounce${a.bounceCount === 1 ? '' : 's'}.`;
+}
+
+export function StatementSummary({ declaredIncome }: { declaredIncome?: number }) {
+  const status = useLocalResults((s) => s.statement);
+  if (status.state === 'idle') return null;
+  if (status.state === 'running') {
+    return (
+      <div className="flex items-center gap-3 text-sm text-slate-600" role="status">
+        <Cpu className="size-4 text-accent" aria-hidden />
+        Analysing in a background worker… {Math.round(status.progress * 100)}%
+        <span className="h-1 flex-1 overflow-hidden rounded-full bg-slate-200">
+          <span
+            className="block h-full bg-accent transition-[width] duration-150"
+            style={{ width: `${status.progress * 100}%` }}
+          />
+        </span>
+      </div>
+    );
+  }
+  if (status.state === 'error') {
+    return (
+      <p className="text-sm text-danger" role="alert">
+        {status.message}
+      </p>
+    );
+  }
+  const a = status.analysis;
+  const mismatch = declaredIncome !== undefined && declaredIncome > a.verifiedMonthlyIncome * 1.2;
+  return (
+    <div
+      className="space-y-2 rounded-[8px] border border-accent/30 bg-accent-soft p-3 text-sm"
+      role="status"
+      aria-live="polite"
+    >
+      <p className="flex items-start gap-2 text-slate-800">
+        <Cpu className="mt-0.5 size-4 shrink-0 text-accent" aria-hidden />
+        {summaryLine(a, status.durationMs)}
+      </p>
+      {mismatch && (
+        <p className="text-slate-700">
+          Your declared income is more than 20% above what the statement shows, so the verified
+          figure will be used.
+        </p>
+      )}
+    </div>
+  );
+}
+
+export function StatementUpload() {
   const statement = useApplication((s) => s.statement);
   const setStatement = useApplication((s) => s.setStatement);
+  const status = useLocalResults((s) => s.statement);
   const [error, setError] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -27,11 +81,7 @@ export function StatementUpload({ employmentType }: { employmentType: Employment
       setError('The statement must be 1 MB or smaller.');
       return;
     }
-    try {
-      setStatement(readStatement(file.name, await file.text(), employmentType));
-    } catch (err) {
-      setError(err instanceof StatementError ? err.message : 'The file could not be read.');
-    }
+    setStatement(statementFile(file.name, await file.text()));
   };
 
   const onDrop = (e: DragEvent) => {
@@ -53,10 +103,9 @@ export function StatementUpload({ employmentType }: { employmentType: Employment
             <div className="text-sm">
               <p className="font-medium text-slate-800">{statement.name}</p>
               <p className="text-slate-600">
-                {statement.rows} rows · {statement.months} months ·{' '}
-                {statement.analysis.recurringEmis.length} recurring EMI
-                {statement.analysis.recurringEmis.length === 1 ? '' : 's'} · verified income{' '}
-                {formatInr(statement.analysis.verifiedMonthlyIncome)}
+                {(statement.size / 1024).toFixed(1)} KB
+                {status.state === 'done' &&
+                  ` · ${status.rows} rows · ${status.analysis.monthsCovered} months`}
               </p>
             </div>
           </div>
@@ -88,7 +137,8 @@ export function StatementUpload({ employmentType }: { employmentType: Employment
             Choose file
           </Button>
           <p className="text-xs text-slate-500">
-            Columns: date, description, debit, credit, balance · max 1 MB
+            Columns: date, description, debit, credit, balance · max 1 MB · read only in this
+            browser
           </p>
           <input
             ref={inputRef}
@@ -108,6 +158,18 @@ export function StatementUpload({ employmentType }: { employmentType: Employment
         <p className="text-sm text-danger" role="alert">
           {error}
         </p>
+      )}
+      {import.meta.env.DEV && (
+        <button
+          type="button"
+          className="flex items-center gap-1.5 self-start text-xs text-slate-500 underline-offset-2 hover:underline"
+          onClick={() =>
+            setStatement(statementFile('generated-5000-rows.csv', generateLargeStatement(5000)))
+          }
+        >
+          <FlaskConical className="size-3.5" aria-hidden />
+          Dev: load a generated 5,000-row statement
+        </button>
       )}
     </div>
   );

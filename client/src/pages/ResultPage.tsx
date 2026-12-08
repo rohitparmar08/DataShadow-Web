@@ -3,6 +3,7 @@ import { CircleCheck, CircleAlert, Info, ShieldAlert } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { Badge, Card, PageHeader } from '../components/ui';
 import { useApplication } from '../stores/application';
+import { useLocalResults } from '../stores/localResults';
 
 function Row({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
   return (
@@ -21,7 +22,7 @@ function Row({ label, value, strong }: { label: string; value: string; strong?: 
 
 export function ResultPage() {
   const result = useApplication((s) => s.result);
-  const statement = useApplication((s) => s.statement);
+  const statement = useLocalResults((s) => s.statement);
 
   if (!result) {
     return (
@@ -131,7 +132,8 @@ export function ResultPage() {
               {response.incomeMismatch
                 ? 'That gap is more than 20%, so the verified figure was used.'
                 : 'The verified figure was used.'}
-              {statement && ` (${statement.months} months of transactions.)`}
+              {statement.state === 'done' &&
+                ` (${statement.analysis.monthsCovered} months of transactions.)`}
             </p>
           </div>
         </Card>

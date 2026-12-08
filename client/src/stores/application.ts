@@ -1,11 +1,4 @@
-import {
-  analyzeStatement,
-  parseStatementCsv,
-  type EmploymentType,
-  type FormStep,
-  type Persona,
-  type StatementAnalysis,
-} from '@datashadow/shared';
+import type { FormStep, Persona } from '@datashadow/shared';
 import { create } from 'zustand';
 import type {
   CoverValues,
@@ -20,9 +13,6 @@ export interface StatementFile {
   name: string;
   size: number;
   text: string;
-  rows: number;
-  months: number;
-  analysis: StatementAnalysis;
 }
 
 export interface ResultState {
@@ -32,15 +22,18 @@ export interface ResultState {
   applicantName: string;
 }
 
-interface ApplicationState {
+export interface DraftSnapshot {
   step: FormStep;
-  formKey: number;
   personaId: string | null;
   identity: Partial<IdentityValues>;
   income: Partial<IncomeValues>;
   loan: Partial<LoanValues>;
   cover: CoverValues;
   statement: StatementFile | null;
+}
+
+interface ApplicationState extends DraftSnapshot {
+  formKey: number;
   result: ResultState | null;
   setStep: (step: FormStep) => void;
   saveIdentity: (v: IdentityValues) => void;
@@ -50,43 +43,35 @@ interface ApplicationState {
   setStatement: (s: StatementFile | null) => void;
   setResult: (r: ResultState | null) => void;
   loadPersona: (p: Persona) => void;
+  restore: (d: DraftSnapshot) => void;
   reset: () => void;
 }
 
-const emptyCover: CoverValues = {
+export const EMPTY_COVER: CoverValues = {
   coverOptIn: false,
   smoker: false,
   conditions: [],
   hospitalized2y: false,
 };
 
-export function readStatement(
-  name: string,
-  text: string,
-  employmentType: EmploymentType,
-): StatementFile {
-  const rows = parseStatementCsv(text);
-  const analysis = analyzeStatement(rows, employmentType);
-  return {
-    name,
-    size: new TextEncoder().encode(text).length,
-    text,
-    rows: rows.length,
-    months: analysis.monthsCovered,
-    analysis,
-  };
+export function statementFile(name: string, text: string): StatementFile {
+  return { name, size: new TextEncoder().encode(text).length, text };
 }
 
-// deliberately not persisted: this holds the raw profile
-export const useApplication = create<ApplicationState>()((set) => ({
+const emptyDraft = (): DraftSnapshot => ({
   step: 1,
-  formKey: 0,
   personaId: null,
   identity: {},
   income: { employmentType: 'SALARIED', notes: '' },
   loan: { tenureMonths: 36 },
-  cover: emptyCover,
+  cover: EMPTY_COVER,
   statement: null,
+});
+
+// deliberately not persisted here: drafts only rest inside the encrypted vault
+export const useApplication = create<ApplicationState>()((set) => ({
+  ...emptyDraft(),
+  formKey: 0,
   result: null,
   setStep: (step) => set({ step }),
   saveIdentity: (identity) => set({ identity }),
@@ -123,20 +108,22 @@ export const useApplication = create<ApplicationState>()((set) => ({
           purpose: profile.purpose,
         },
         cover: coverFromProfile(profile),
-        statement: readStatement(p.statementFileName, p.statementCsv, profile.employmentType),
+        statement: statementFile(p.statementFileName, p.statementCsv),
         result: null,
       };
     }),
-  reset: () =>
-    set((s) => ({
-      step: 1,
-      formKey: s.formKey + 1,
-      personaId: null,
-      identity: {},
-      income: { employmentType: 'SALARIED', notes: '' },
-      loan: { tenureMonths: 36 },
-      cover: emptyCover,
-      statement: null,
-      result: null,
-    })),
+  restore: (d) => set((s) => ({ ...d, formKey: s.formKey + 1, result: null })),
+  reset: () => set((s) => ({ ...emptyDraft(), formKey: s.formKey + 1, result: null })),
 }));
+
+export function snapshotOf(s: DraftSnapshot): DraftSnapshot {
+  return {
+    step: s.step,
+    personaId: s.personaId,
+    identity: s.identity,
+    income: s.income,
+    loan: s.loan,
+    cover: s.cover,
+    statement: s.statement,
+  };
+}
