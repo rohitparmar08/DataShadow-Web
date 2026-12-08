@@ -8,6 +8,7 @@ import { useApplication } from '../../stores/application';
 import { useClassification } from '../../stores/classification';
 import { useDevice } from '../../stores/device';
 import { useModeStore } from '../../stores/mode';
+import { isEffectivelyOnline } from '../../stores/network';
 import { PreCheckError, runPreCheck } from '../precheck/runPreCheck';
 import { CoverStep } from './CoverStep';
 import { IdentityStep } from './IdentityStep';
@@ -62,7 +63,7 @@ export function ApplyWizard() {
           profile,
           statementText,
           classifications: useClassification.getState().fields,
-          online: navigator.onLine,
+          online: isEffectivelyOnline(),
           lowEnd: useDevice.getState().lowEnd,
         });
         app.setResult({
@@ -71,6 +72,7 @@ export function ApplyWizard() {
           declaredIncome: profile.monthlyIncome,
           applicantName: profile.fullName,
           submittedId: null,
+          submitQueued: false,
         });
       }
       navigate('/result');

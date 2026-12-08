@@ -3,9 +3,11 @@ import {
   ArrowRightLeft,
   CircleAlert,
   CircleCheck,
+  Clock,
   Hash,
   Info,
   Lock,
+  RefreshCw,
   Scale,
   Send,
   ShieldAlert,
@@ -15,10 +17,12 @@ import { Link } from 'react-router-dom';
 import { Badge, Button, Card, PageHeader } from '../components/ui';
 import { submitToLender, type DsResult } from '../features/precheck/runPreCheck';
 import { ApiError, NetworkUnavailableError, PiiBlockedError } from '../lib/api';
+import { ageLabel } from '../lib/rateCard';
 import { useApplication } from '../stores/application';
 import { useClassification } from '../stores/classification';
 import { useDevice } from '../stores/device';
 import { useLocalResults } from '../stores/localResults';
+import { isEffectivelyOnline } from '../stores/network';
 
 function Row({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
   return (
@@ -160,23 +164,23 @@ function ParityBadge({ ds }: { ds: DsResult }) {
 }
 
 function HowWorkedOut({ ds }: { ds: DsResult }) {
+  const ruleLine = ds.ruleId
+    ? `The server sent rule ${shortRule(ds.ruleId)} for your bands, not your numbers.`
+    : ds.pricing === 'INDICATIVE'
+      ? 'Offline, so the cached public rate card was used. The live quote is queued with your bands.'
+      : ds.pricing === 'NONE'
+        ? 'Offline and no rate card cached yet, so pricing waits for the connection.'
+        : 'Your bands fall outside the lending rules, so no rule was needed.';
+  const lookupLine =
+    ds.blocklistStatus === 'PENDING'
+      ? "Blocklist check: pending, will check when you're back online."
+      : `Blocklist checked by private lookup: ${
+          ds.blocklistStatus === 'REVIEW' ? 'needs review' : 'clear'
+        }.`;
   const lines = [
-    {
-      icon: ArrowRightLeft,
-      text: ds.ruleId
-        ? `The server sent rule ${shortRule(ds.ruleId)} for your bands, not your numbers.`
-        : 'Your bands fall outside the lending rules, so no rule was needed.',
-    },
-    {
-      icon: Lock,
-      text: 'Your browser applied your exact income and EMIs to that rule.',
-    },
-    {
-      icon: Hash,
-      text: `Blocklist checked by private lookup: ${
-        ds.blocklistStatus === 'REVIEW' ? 'needs review' : 'clear'
-      }.`,
-    },
+    { icon: ArrowRightLeft, text: ruleLine },
+    { icon: Lock, text: 'Your browser applied your exact income and EMIs to that rule.' },
+    { icon: Hash, text: lookupLine },
   ];
   return (
     <Card className="mt-4 p-4">
@@ -236,24 +240,48 @@ function TenureTable({
   );
 }
 
-function SendToLender({ ds, submittedId }: { ds: DsResult; submittedId: string | null }) {
+function SendToLender({
+  ds,
+  submittedId,
+  submitQueued,
+}: {
+  ds: DsResult;
+  submittedId: string | null;
+  submitQueued: boolean;
+}) {
   const setSubmitted = useApplication((s) => s.setSubmitted);
+  const setSubmitQueued = useApplication((s) => s.setSubmitQueued);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  if (!ds.submit) return null;
+  if (!ds.offer?.eligible) return null;
+  if (!ds.submit) {
+    return (
+      <Card className="mt-4 p-4">
+        <p className="flex items-center gap-2 text-sm text-slate-600">
+          <Clock className="size-4" aria-hidden />
+          Sending to the lender opens once the live quote and the PAN check are in.
+        </p>
+      </Card>
+    );
+  }
   const submit = ds.submit;
 
   const send = async () => {
     setBusy(true);
     setError(null);
     try {
-      const id = await submitToLender(submit, {
-        mode: ds.mode,
-        classifications: useClassification.getState().fields,
-        online: navigator.onLine,
-        lowEnd: useDevice.getState().lowEnd,
-      });
-      setSubmitted(id);
+      const out = await submitToLender(
+        submit,
+        {
+          mode: ds.mode,
+          classifications: useClassification.getState().fields,
+          online: isEffectivelyOnline(),
+          lowEnd: useDevice.getState().lowEnd,
+        },
+        ds.runId,
+      );
+      if ('publicId' in out) setSubmitted(out.publicId, ds.runId);
+      else setSubmitQueued(ds.runId);
     } catch (err) {
       setError(
         err instanceof ApiError ||
@@ -274,6 +302,11 @@ function SendToLender({ ds, submittedId }: { ds: DsResult; submittedId: string |
         <p className="flex items-center gap-2 text-sm text-success" role="status">
           <CircleCheck className="size-4" aria-hidden />
           Sent to the lender. Reference <span className="font-mono">{submittedId}</span>
+        </p>
+      ) : submitQueued ? (
+        <p className="flex items-center gap-2 text-sm text-warning" role="status">
+          <Clock className="size-4" aria-hidden />
+          Queued with transformed data only. It sends when you're back online.
         </p>
       ) : (
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -355,9 +388,31 @@ export function ResultPage() {
         Pre-check for {result.applicantName} · {MODE_LABELS[ds.mode]} mode
       </PageHeader>
       {ds.blocklistStatus === 'REVIEW' && <ReviewBanner />}
-      <OfferCard offer={ds.offer}>
-        <ParityBadge ds={ds} />
-      </OfferCard>
+      {ds.liveUpdate && <LiveUpdateNotice update={ds.liveUpdate} />}
+      {ds.offer ? (
+        <OfferCard offer={ds.offer}>
+          {ds.pricing === 'INDICATIVE' && ds.rateCard ? (
+            <Badge tone="warning" className="mt-4">
+              <Clock className="size-3.5" aria-hidden />
+              Indicative · offline · rate card v{ds.rateCard.version} from{' '}
+              {ageLabel(ds.rateCard.fetchedAt)}
+            </Badge>
+          ) : (
+            <ParityBadge ds={ds} />
+          )}
+        </OfferCard>
+      ) : (
+        <Card className="p-6">
+          <div className="flex items-center gap-2 text-warning">
+            <Clock className="size-5" aria-hidden />
+            <h2 className="text-lg font-semibold">Pricing needs one online visit</h2>
+          </div>
+          <p className="mt-2 text-slate-700">
+            No rate card is cached on this device yet, so an indicative offer isn't possible. Your
+            local analysis still ran, and the live quote is queued for when you're back online.
+          </p>
+        </Card>
+      )}
       <HowWorkedOut ds={ds} />
       <IncomeNote
         declared={result.declaredIncome}
@@ -365,9 +420,27 @@ export function ResultPage() {
         mismatch={ds.incomeMismatch}
         months={ds.monthsCovered}
       />
-      {ds.tenure && <TenureTable tenure={ds.tenure} current={ds.offer.tenureMonths} />}
-      <SendToLender ds={ds} submittedId={result.submittedId} />
+      {ds.tenure && ds.offer && <TenureTable tenure={ds.tenure} current={ds.offer.tenureMonths} />}
+      <SendToLender ds={ds} submittedId={result.submittedId} submitQueued={result.submitQueued} />
       {editLink}
+    </div>
+  );
+}
+
+function LiveUpdateNotice({ update }: { update: NonNullable<DsResult['liveUpdate']> }) {
+  const changed = update.previousRatePct !== null && update.previousRatePct !== update.newRatePct;
+  return (
+    <div
+      className="mb-4 flex items-start gap-3 rounded-card border border-success/40 bg-success-soft px-4 py-3 text-sm text-success"
+      role="status"
+    >
+      <RefreshCw className="mt-0.5 size-4 shrink-0" aria-hidden />
+      <p>
+        <strong className="font-semibold">Updated with the live quote.</strong>{' '}
+        {changed
+          ? `The rate moved from ${update.previousRatePct!.toFixed(2)}% to ${update.newRatePct.toFixed(2)}% once the server-only adjustments were applied.`
+          : 'The rate matches the indicative one.'}
+      </p>
     </div>
   );
 }

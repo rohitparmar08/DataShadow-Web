@@ -29,6 +29,7 @@ export type ResultState =
       declaredIncome: number;
       applicantName: string;
       submittedId: string | null;
+      submitQueued: boolean;
     };
 
 export interface DraftSnapshot {
@@ -51,7 +52,9 @@ interface ApplicationState extends DraftSnapshot {
   saveCover: (v: CoverValues) => void;
   setStatement: (s: StatementFile | null) => void;
   setResult: (r: ResultState | null) => void;
-  setSubmitted: (publicId: string) => void;
+  setSubmitted: (publicId: string, runId?: string) => void;
+  setSubmitQueued: (runId: string) => void;
+  patchDs: (runId: string, fn: (ds: DsResult) => DsResult) => void;
   loadPersona: (p: Persona) => void;
   restore: (d: DraftSnapshot) => void;
   reset: () => void;
@@ -90,10 +93,22 @@ export const useApplication = create<ApplicationState>()((set) => ({
   saveCover: (cover) => set({ cover }),
   setStatement: (statement) => set({ statement }),
   setResult: (result) => set({ result }),
-  setSubmitted: (publicId) =>
+  setSubmitted: (publicId, runId) =>
     set((s) =>
-      s.result && s.result.mode !== 'TRADITIONAL'
-        ? { result: { ...s.result, submittedId: publicId } }
+      s.result && s.result.mode !== 'TRADITIONAL' && (!runId || s.result.ds.runId === runId)
+        ? { result: { ...s.result, submittedId: publicId, submitQueued: false } }
+        : {},
+    ),
+  setSubmitQueued: (runId) =>
+    set((s) =>
+      s.result && s.result.mode !== 'TRADITIONAL' && s.result.ds.runId === runId
+        ? { result: { ...s.result, submitQueued: true } }
+        : {},
+    ),
+  patchDs: (runId, fn) =>
+    set((s) =>
+      s.result && s.result.mode !== 'TRADITIONAL' && s.result.ds.runId === runId
+        ? { result: { ...s.result, ds: fn(s.result.ds) } }
         : {},
     ),
   loadPersona: (p) =>

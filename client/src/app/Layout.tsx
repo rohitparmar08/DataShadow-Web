@@ -8,6 +8,8 @@ import { useStatementAnalysis } from '../lib/useStatementAnalysis';
 import { useApplication } from '../stores/application';
 import { useLiveValues } from '../stores/liveValues';
 import { useDraftPersistence } from '../vault/draft';
+import { useDeferredResults } from '../features/precheck/deferred';
+import { useOutboxFlusher } from '../outbox/outbox';
 import { useEffect } from 'react';
 
 export function Layout() {
@@ -18,6 +20,8 @@ export function Layout() {
   useClassificationSync();
   useStatementAnalysis();
   useDraftPersistence();
+  useOutboxFlusher();
+  useDeferredResults();
   return (
     <div className="min-h-screen">
       <a
