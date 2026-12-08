@@ -4,6 +4,7 @@ import { Controller, useForm } from 'react-hook-form';
 import { FieldMarker } from '../../components/FieldMarker';
 import { FieldShell, Select, TextArea } from '../../components/ui';
 import { useLiveReport } from '../../lib/useLiveReport';
+import { useModeStore } from '../../stores/mode';
 import { fieldMeta } from './fieldMeta';
 import { MoneyInput } from './MoneyInput';
 import { incomeSchema, type IncomeValues } from './schemas';
@@ -34,6 +35,7 @@ export function IncomeStep({
   const income = fieldMeta('monthlyIncome');
   const emi = fieldMeta('existingEmi');
   const notes = fieldMeta('notes');
+  const mode = useModeStore((s) => s.mode);
 
   return (
     <form onSubmit={handleSubmit(onNext)} noValidate aria-label="Income">
@@ -107,7 +109,13 @@ export function IncomeStep({
             id={notes.id}
             label={notes.label}
             error={errors.notes?.message}
-            hint="Optional, up to 500 characters"
+            hint={
+              mode === 'STRICT'
+                ? 'Notes stay on this device in Strict mode'
+                : mode === 'BALANCED'
+                  ? 'Optional, up to 500 characters. Personal details are redacted before sending.'
+                  : 'Optional, up to 500 characters'
+            }
             aside={<FieldMarker id="notes" />}
           >
             <TextArea id={notes.id} maxLength={500} rows={3} {...register('notes')} />

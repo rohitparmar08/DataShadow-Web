@@ -3,8 +3,12 @@ import { AlertCircle } from 'lucide-react';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Card } from '../../components/ui';
-import { ApiError, api, NetworkUnavailableError } from '../../lib/api';
+import { ApiError, api, NetworkUnavailableError, PiiBlockedError } from '../../lib/api';
 import { useApplication } from '../../stores/application';
+import { useClassification } from '../../stores/classification';
+import { useDevice } from '../../stores/device';
+import { useModeStore } from '../../stores/mode';
+import { PreCheckError, runPreCheck } from '../precheck/runPreCheck';
 import { CoverStep } from './CoverStep';
 import { IdentityStep } from './IdentityStep';
 import { IncomeStep } from './IncomeStep';
@@ -41,19 +45,44 @@ export function ApplyWizard() {
       return;
     }
     setBusy(true);
+    const mode = useModeStore.getState().mode;
+    const statementText = app.statement?.text ?? null;
     try {
-      const response = await api.traditionalPrecheck(profile, app.statement?.text ?? null);
-      app.setResult({
-        mode: 'TRADITIONAL',
-        response,
-        declaredIncome: profile.monthlyIncome,
-        applicantName: profile.fullName,
-      });
+      if (mode === 'TRADITIONAL') {
+        const response = await api.traditionalPrecheck(profile, statementText);
+        app.setResult({
+          mode,
+          response,
+          declaredIncome: profile.monthlyIncome,
+          applicantName: profile.fullName,
+        });
+      } else {
+        const ds = await runPreCheck({
+          mode,
+          profile,
+          statementText,
+          classifications: useClassification.getState().fields,
+          online: navigator.onLine,
+          lowEnd: useDevice.getState().lowEnd,
+        });
+        app.setResult({
+          mode,
+          ds,
+          declaredIncome: profile.monthlyIncome,
+          applicantName: profile.fullName,
+          submittedId: null,
+        });
+      }
       navigate('/result');
     } catch (err) {
-      if (err instanceof NetworkUnavailableError) setError(err.message);
-      else if (err instanceof ApiError) setError(err.message);
-      else setError('Something went wrong. Try again.');
+      if (
+        err instanceof NetworkUnavailableError ||
+        err instanceof ApiError ||
+        err instanceof PiiBlockedError ||
+        err instanceof PreCheckError
+      ) {
+        setError(err.message);
+      } else setError('Something went wrong. Try again.');
     } finally {
       setBusy(false);
     }

@@ -13,6 +13,10 @@ export interface RequestRecord {
   bytesSent: number;
   bytesReceived: number;
   body: unknown;
+  findings: { path: string; type: string }[];
+  responseBody?: unknown;
+  blocked?: boolean;
+  guardTest?: boolean;
   error?: string;
 }
 

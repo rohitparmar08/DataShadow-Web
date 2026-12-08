@@ -4,7 +4,18 @@ import type {
   RateCard,
   TraditionalResponse,
 } from './types';
-import type { RawProfile } from '@datashadow/shared';
+import {
+  scanObject,
+  type ApplicationSubmit,
+  type BlocklistRangeRequest,
+  type BlocklistRangeResponse,
+  type QuoteRequest,
+  type QuoteResponse,
+  type RawProfile,
+  type SignalRequest,
+  type TenureCompareRequest,
+  type TenureCompareResponse,
+} from '@datashadow/shared';
 import { useModeStore } from '../stores/mode';
 import { useRequestLog } from '../stores/requestLog';
 
@@ -34,12 +45,24 @@ export class NetworkUnavailableError extends Error {
   }
 }
 
+export class PiiBlockedError extends Error {
+  constructor(public readonly findings: { path: string; type: string }[]) {
+    super(`Stopped before sending: ${findings.map((f) => `${f.type} at ${f.path}`).join(', ')}.`);
+    this.name = 'PiiBlockedError';
+  }
+}
+
 interface RequestOptions {
   method?: 'GET' | 'POST' | 'PATCH';
   body?: unknown;
   token?: string | null;
   signal?: AbortSignal;
+  headers?: Record<string, string>;
+  // the labelled "Test server guard" button is the only caller allowed past the client check
+  guardTest?: boolean;
 }
+
+const DS_PREFIX = '/api/ds/';
 
 const encoder = new TextEncoder();
 
@@ -58,20 +81,43 @@ export async function toApiError(res: Response): Promise<ApiError> {
   return new ApiError(res.status, code, message, details);
 }
 
+function safeJson(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return null;
+  }
+}
+
 export async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const method = options.method ?? (options.body === undefined ? 'GET' : 'POST');
   const payload = options.body === undefined ? undefined : JSON.stringify(options.body);
+  const mode = useModeStore.getState().mode;
+  const findings = scanObject(options.body ?? null).map(({ path, type }) => ({ path, type }));
+  const blocked =
+    path.startsWith(DS_PREFIX) &&
+    mode !== 'TRADITIONAL' &&
+    findings.length > 0 &&
+    !options.guardTest;
   const log = useRequestLog.getState();
   const id = log.add({
     time: new Date().toISOString(),
     method,
     path,
-    mode: useModeStore.getState().mode,
+    mode,
     status: null,
-    bytesSent: payload ? encoder.encode(payload).length : 0,
+    bytesSent: payload && !blocked ? encoder.encode(payload).length : 0,
     bytesReceived: 0,
     body: options.body ?? null,
+    findings,
+    blocked,
+    guardTest: options.guardTest,
   });
+
+  if (blocked) {
+    log.update(id, { error: 'blocked' });
+    throw new PiiBlockedError(findings);
+  }
 
   if (typeof navigator !== 'undefined' && navigator.onLine === false) {
     log.update(id, { error: 'offline' });
@@ -87,6 +133,7 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
     const headers: Record<string, string> = { Accept: 'application/json' };
     if (payload) headers['Content-Type'] = 'application/json';
     if (options.token) headers.Authorization = `Bearer ${options.token}`;
+    Object.assign(headers, options.headers);
     res = await fetch(`${API_URL}${path}`, {
       method,
       headers,
@@ -106,7 +153,11 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
 
   const text = await res.clone().text();
   log.update(id, { status: res.status, bytesReceived: encoder.encode(text).length });
-  if (!res.ok) throw await toApiError(res);
+  if (!res.ok) {
+    const error = await toApiError(res);
+    log.update(id, { responseBody: safeJson(text) });
+    throw error;
+  }
   return (text ? JSON.parse(text) : null) as T;
 }
 
@@ -117,6 +168,24 @@ export const api = {
     request<TraditionalResponse>('/api/traditional/precheck', {
       body: { profile, statementCsv },
     }),
+  dsQuote: (body: QuoteRequest) => request<QuoteResponse>('/api/ds/quote', { body }),
+  dsBlocklistRange: (body: BlocklistRangeRequest) =>
+    request<BlocklistRangeResponse>('/api/ds/blocklist/range', { body }),
+  dsSubmit: (body: ApplicationSubmit) =>
+    request<{ publicId: string }>('/api/ds/applications', {
+      body,
+      headers: { 'Idempotency-Key': body.idempotencyKey },
+    }),
+  dsTenureCompare: (body: TenureCompareRequest) =>
+    request<TenureCompareResponse>('/api/ds/tenure-compare', { body }),
+  dsSignals: (body: SignalRequest) => request<{ ok: true }>('/api/ds/signals', { body }),
+  guardTest: (body: unknown) => request<unknown>('/api/ds/quote', { body, guardTest: true }),
+  serverView: (publicId: string, compare?: string) =>
+    request<unknown>(
+      `/api/server-view/${encodeURIComponent(publicId)}${
+        compare ? `?compare=${encodeURIComponent(compare)}` : ''
+      }`,
+    ),
   lenderLogin: (email: string, password: string) =>
     request<LenderLoginResponse>('/api/lender/login', { body: { email, password } }),
   lenderApplications: (

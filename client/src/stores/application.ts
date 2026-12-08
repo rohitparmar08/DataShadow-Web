@@ -1,4 +1,4 @@
-import type { FormStep, Persona } from '@datashadow/shared';
+import type { FormStep, Persona, PrivateMode } from '@datashadow/shared';
 import { create } from 'zustand';
 import type {
   CoverValues,
@@ -7,6 +7,7 @@ import type {
   LoanValues,
 } from '../features/apply/schemas';
 import { coverFromProfile } from '../features/apply/schemas';
+import type { DsResult } from '../features/precheck/runPreCheck';
 import type { TraditionalResponse } from '../lib/types';
 
 export interface StatementFile {
@@ -15,12 +16,20 @@ export interface StatementFile {
   text: string;
 }
 
-export interface ResultState {
-  mode: 'TRADITIONAL';
-  response: TraditionalResponse;
-  declaredIncome: number;
-  applicantName: string;
-}
+export type ResultState =
+  | {
+      mode: 'TRADITIONAL';
+      response: TraditionalResponse;
+      declaredIncome: number;
+      applicantName: string;
+    }
+  | {
+      mode: PrivateMode;
+      ds: DsResult;
+      declaredIncome: number;
+      applicantName: string;
+      submittedId: string | null;
+    };
 
 export interface DraftSnapshot {
   step: FormStep;
@@ -42,6 +51,7 @@ interface ApplicationState extends DraftSnapshot {
   saveCover: (v: CoverValues) => void;
   setStatement: (s: StatementFile | null) => void;
   setResult: (r: ResultState | null) => void;
+  setSubmitted: (publicId: string) => void;
   loadPersona: (p: Persona) => void;
   restore: (d: DraftSnapshot) => void;
   reset: () => void;
@@ -80,6 +90,12 @@ export const useApplication = create<ApplicationState>()((set) => ({
   saveCover: (cover) => set({ cover }),
   setStatement: (statement) => set({ statement }),
   setResult: (result) => set({ result }),
+  setSubmitted: (publicId) =>
+    set((s) =>
+      s.result && s.result.mode !== 'TRADITIONAL'
+        ? { result: { ...s.result, submittedId: publicId } }
+        : {},
+    ),
   loadPersona: (p) =>
     set((s) => {
       const { profile } = p;

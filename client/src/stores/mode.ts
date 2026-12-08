@@ -2,7 +2,7 @@ import type { Mode } from '@datashadow/shared';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 
-export const AVAILABLE_MODES: readonly Mode[] = ['TRADITIONAL'];
+export const AVAILABLE_MODES: readonly Mode[] = ['TRADITIONAL', 'BALANCED', 'STRICT'];
 
 interface ModeState {
   mode: Mode;
@@ -13,7 +13,7 @@ interface ModeState {
 export const useModeStore = create<ModeState>()(
   persist(
     (set) => ({
-      mode: 'TRADITIONAL',
+      mode: 'BALANCED',
       setMode: (mode) => {
         if (AVAILABLE_MODES.includes(mode)) set({ mode });
       },
