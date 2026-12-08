@@ -4,6 +4,8 @@ export * from './detectors/validators';
 export * from './bands';
 export * from './region';
 export * from './finance';
+export * from './health';
+export * from './statement';
 export * from './crypto';
 export * from './randomizedResponse';
 export * from './schemas/raw';
