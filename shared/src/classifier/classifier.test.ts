@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { FIELDS } from '../fields';
 import { PERSONA_BY_ID } from '../personas';
-import { classifyField, classifyForm, tokenize, type FieldDescriptor } from './classifier';
+import { classifyField, classifyForm, splitWords, type FieldDescriptor } from './classifier';
 
 type Case = [string, FieldDescriptor, string, string];
 
@@ -86,9 +86,9 @@ describe('classifyField', () => {
   });
 
   it('splits names', () => {
-    expect(tokenize('monthlyIncome')).toEqual(['monthly', 'income']);
-    expect(tokenize('PAN_number-field x')).toEqual(['pan', 'number', 'field', 'x']);
-    expect(tokenize('IFSCCode')).toEqual(['ifsc', 'code']);
+    expect(splitWords('monthlyIncome')).toEqual(['monthly', 'income']);
+    expect(splitWords('PAN_number-field x')).toEqual(['pan', 'number', 'field', 'x']);
+    expect(splitWords('IFSCCode')).toEqual(['ifsc', 'code']);
   });
 });
 

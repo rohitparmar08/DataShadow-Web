@@ -109,7 +109,7 @@ export const ALL_BANDS: readonly BandDef[] = [
   ...LOAN_AMOUNT_BANDS,
 ];
 
-const BAND_BY_ID = new Map(ALL_BANDS.map((b) => [b.id, b]));
+const BAND_BY_ID = new Map<string, BandDef>(ALL_BANDS.map((b) => [b.id, b]));
 
 function find(list: readonly BandDef[], value: number): BandDef | null {
   if (!Number.isFinite(value)) return null;
@@ -168,4 +168,20 @@ export function fineBandsInside(id: string): string[] {
         f.min >= coarse.min && (coarse.max === null || (f.max !== null && f.max <= coarse.max)),
     )
     .map((f) => f.id);
+}
+
+export const EMI_AMOUNT_BANDS = [
+  band('EMIAMT_0_10K', 'Under ₹10k', 0, 10_000),
+  band('EMIAMT_10K_20K', '₹10k–20k', 10_000, 20_000),
+  band('EMIAMT_20K_30K', '₹20k–30k', 20_000, 30_000),
+  band('EMIAMT_30K_50K', '₹30k–50k', 30_000, 50_000),
+  band('EMIAMT_50K_PLUS', '₹50k+', 50_000, null, 60_000),
+] as const;
+
+export type EmiAmountBand = (typeof EMI_AMOUNT_BANDS)[number]['id'];
+
+for (const b of EMI_AMOUNT_BANDS) BAND_BY_ID.set(b.id, b);
+
+export function toEmiAmountBand(value: number): EmiAmountBand | null {
+  return (find(EMI_AMOUNT_BANDS, value)?.id as EmiAmountBand | undefined) ?? null;
 }

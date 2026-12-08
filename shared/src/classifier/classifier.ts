@@ -114,7 +114,7 @@ const AUTOCOMPLETE: [RegExp, SensitivityCategory, SensitivityLevel, string][] = 
   [/^(street-address|address-line\d)$/, 'LOCATION', 'MEDIUM', 'street address'],
 ];
 
-export function tokenize(text: string): string[] {
+export function splitWords(text: string): string[] {
   return text
     .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
     .replace(/([A-Z]+)([A-Z][a-z])/g, '$1 $2')
@@ -126,7 +126,7 @@ export function tokenize(text: string): string[] {
 function keywordSignals(text: string | undefined, source: 'name' | 'label'): Signal[] {
   if (!text) return [];
   const signals: Signal[] = [];
-  for (const token of new Set(tokenize(text))) {
+  for (const token of new Set(splitWords(text))) {
     const kw = KEYWORD_MAP.get(token);
     if (kw) signals.push({ source, category: kw[1], level: kw[2], detail: kw[0] });
   }

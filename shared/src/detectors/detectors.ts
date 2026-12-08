@@ -264,18 +264,23 @@ function joinPath(base: string, key: string | number): string {
   return base ? `${base}.${key}` : key;
 }
 
-// findings carry the path and type only, never the matched value
-export function scanObject(value: unknown, path = '', hint = ''): Finding[] {
-  if (Array.isArray(value)) {
-    return value.flatMap((item, i) => scanObject(item, joinPath(path, i), hint));
-  }
-  if (value !== null && typeof value === 'object') {
-    return Object.entries(value as Record<string, unknown>).flatMap(([k, v]) =>
-      scanObject(v, joinPath(path, k), k),
-    );
-  }
+// detectors that need no nearby words; the server guard uses only these so it can't be talked around
+export const CONTEXT_FREE_TYPES: readonly DetectorType[] = [
+  'PAN',
+  'AADHAAR',
+  'PHONE',
+  'EMAIL',
+  'IFSC',
+  'CARD',
+];
+
+export interface ScanObjectOptions {
+  types?: readonly DetectorType[];
+}
+
+function findingsFor(spans: Span[], path: string): Finding[] {
   const seen = new Set<DetectorType>();
-  return scanValue(value, hint)
+  return spans
     .filter((s) => (seen.has(s.type) ? false : (seen.add(s.type), true)))
     .map((s) => {
       const d = DETECTOR_BY_TYPE[s.type];
@@ -283,11 +288,43 @@ export function scanObject(value: unknown, path = '', hint = ''): Finding[] {
     });
 }
 
+// findings carry the path and type only, never the matched value; a key that itself
+// looks like personal data shows up as [key] so the path can't leak it either
+export function scanObject(value: unknown, options: ScanObjectOptions = {}): Finding[] {
+  const allowed = options.types ? new Set(options.types) : null;
+  const keep = (spans: Span[]) => (allowed ? spans.filter((s) => allowed.has(s.type)) : spans);
+  const walk = (v: unknown, path: string, hint: string): Finding[] => {
+    if (Array.isArray(v)) return v.flatMap((item, i) => walk(item, joinPath(path, i), hint));
+    if (v !== null && typeof v === 'object') {
+      return Object.entries(v as Record<string, unknown>).flatMap(([k, child]) => {
+        const keySpans = keep(scanText(k));
+        const safeKey = keySpans.length ? '[key]' : k;
+        const childPath = joinPath(path, safeKey);
+        return [...findingsFor(keySpans, childPath), ...walk(child, childPath, safeKey)];
+      });
+    }
+    return findingsFor(keep(scanValue(v, allowed ? undefined : hint)), path);
+  };
+  return walk(value, '', '');
+}
+
+const REDACTION_TAG: Record<DetectorType, string> = {
+  PAN: 'PAN',
+  AADHAAR: 'AADHAAR',
+  PHONE: 'PHONE',
+  EMAIL: 'EMAIL',
+  IFSC: 'IFSC',
+  CARD: 'CARD',
+  BANK_ACCOUNT: 'ACCOUNT',
+  PINCODE: 'PIN',
+  DOB: 'DOB',
+};
+
 export function redactText(text: string, spans: Span[] = scanText(text)): string {
   let out = '';
   let cursor = 0;
   for (const s of [...spans].sort((a, b) => a.start - b.start)) {
-    out += text.slice(cursor, s.start) + `[${s.type}]`;
+    out += text.slice(cursor, s.start) + `[${REDACTION_TAG[s.type]}]`;
     cursor = s.end;
   }
   return out + text.slice(cursor);
