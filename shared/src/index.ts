@@ -12,3 +12,5 @@ export * from './crypto';
 export * from './randomizedResponse';
 export * from './schemas/raw';
 export * from './personas';
+export * from './detectors/luhn';
+export * from './detectors/detectors';

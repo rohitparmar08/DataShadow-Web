@@ -58,3 +58,15 @@ describe('statement analysis', () => {
     expect(analyzeStatementCsv(csv, 'SALARIED').recurringEmis).toHaveLength(0);
   });
 });
+
+describe('chunked parsing', () => {
+  it('matches the one-shot parser and reports progress', async () => {
+    const { parseStatementCsv, parseStatementCsvChunked } = await import('./statement');
+    const csv = PERSONA_BY_ID.arjun.statementCsv;
+    const progress: number[] = [];
+    const rows = parseStatementCsvChunked(csv, (f) => progress.push(f), 512);
+    expect(rows).toEqual(parseStatementCsv(csv));
+    expect(progress.length).toBeGreaterThan(3);
+    expect(progress.at(-1)).toBe(1);
+  });
+});

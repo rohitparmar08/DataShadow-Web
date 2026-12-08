@@ -65,16 +65,13 @@ function toAmount(value: unknown): number | null {
   return Number.isFinite(n) ? n : null;
 }
 
-export function parseStatementCsv(text: string): StatementRow[] {
+function checkSize(text: string): void {
   if (byteLength(text) > MAX_STATEMENT_BYTES) {
     throw new StatementError('TOO_LARGE', 'The statement is larger than 1 MB.');
   }
-  const parsed = Papa.parse<Record<string, string>>(text.trim(), {
-    header: true,
-    skipEmptyLines: true,
-    transformHeader: (h) => h.trim().toLowerCase(),
-  });
-  const headers = parsed.meta.fields ?? [];
+}
+
+function checkHeaders(headers: string[]): void {
   const missing = STATEMENT_COLUMNS.filter((c) => !headers.includes(c));
   if (missing.length > 0) {
     throw new StatementError(
@@ -82,23 +79,76 @@ export function parseStatementCsv(text: string): StatementRow[] {
       `The statement is missing columns: ${missing.join(', ')}.`,
     );
   }
-  const rows: StatementRow[] = [];
-  parsed.data.forEach((record, index) => {
-    const date = (record.date ?? '').trim();
-    const debit = toAmount(record.debit);
-    const credit = toAmount(record.credit);
-    const balance = toAmount(record.balance);
-    if (
-      !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
-      debit === null ||
-      credit === null ||
-      balance === null
-    ) {
-      throw new StatementError('BAD_ROW', `Row ${index + 2} could not be read.`);
-    }
-    rows.push({ date, description: (record.description ?? '').trim(), debit, credit, balance });
-  });
+}
+
+function toRow(record: Record<string, string>, index: number): StatementRow {
+  const date = (record.date ?? '').trim();
+  const debit = toAmount(record.debit);
+  const credit = toAmount(record.credit);
+  const balance = toAmount(record.balance);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || debit === null || credit === null || balance === null) {
+    throw new StatementError('BAD_ROW', `Row ${index + 2} could not be read.`);
+  }
+  return { date, description: (record.description ?? '').trim(), debit, credit, balance };
+}
+
+const PARSE_CONFIG = {
+  header: true,
+  skipEmptyLines: true,
+  transformHeader: (h: string) => h.trim().toLowerCase(),
+} as const;
+
+export function parseStatementCsv(text: string): StatementRow[] {
+  checkSize(text);
+  const parsed = Papa.parse<Record<string, string>>(text.trim(), PARSE_CONFIG);
+  checkHeaders(parsed.meta.fields ?? []);
+  const rows = parsed.data.map(toRow);
   if (rows.length === 0) throw new StatementError('EMPTY', 'The statement has no rows.');
+  return rows;
+}
+
+function sliceAtLineBreaks(body: string, size: number): string[] {
+  const slices: string[] = [];
+  let start = 0;
+  let quoted = false;
+  let lastBreak = -1;
+  for (let i = 0; i < body.length; i++) {
+    const ch = body[i];
+    if (ch === '"') quoted = !quoted;
+    else if (ch === '\n' && !quoted) {
+      lastBreak = i;
+      if (i - start >= size) {
+        slices.push(body.slice(start, i));
+        start = i + 1;
+      }
+    }
+  }
+  if (start < body.length) slices.push(body.slice(start));
+  return lastBreak === -1 ? [body] : slices;
+}
+
+// parses in slices so a long statement can report progress; gives the same rows as parseStatementCsv
+export function parseStatementCsvChunked(
+  text: string,
+  onProgress?: (fraction: number) => void,
+  chunkSize = 32 * 1024,
+): StatementRow[] {
+  checkSize(text);
+  const body = text.trim();
+  const firstBreak = body.indexOf('\n');
+  const header = firstBreak === -1 ? body : body.slice(0, firstBreak);
+  checkHeaders(Papa.parse<string[]>(header).data[0]?.map((h) => h.trim().toLowerCase()) ?? []);
+  const rest = firstBreak === -1 ? '' : body.slice(firstBreak + 1);
+  const rows: StatementRow[] = [];
+  let done = 0;
+  for (const slice of sliceAtLineBreaks(rest, chunkSize)) {
+    const parsed = Papa.parse<Record<string, string>>(`${header}\n${slice}`, PARSE_CONFIG);
+    for (const record of parsed.data) rows.push(toRow(record, rows.length));
+    done += slice.length + 1;
+    onProgress?.(Math.min(1, done / Math.max(1, rest.length)));
+  }
+  if (rows.length === 0) throw new StatementError('EMPTY', 'The statement has no rows.');
+  onProgress?.(1);
   return rows;
 }
 
