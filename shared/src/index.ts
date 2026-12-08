@@ -14,3 +14,4 @@ export * from './schemas/raw';
 export * from './personas';
 export * from './detectors/luhn';
 export * from './detectors/detectors';
+export * from './classifier/classifier';
