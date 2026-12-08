@@ -4,6 +4,7 @@ import { LenderDashboardPage } from '../pages/LenderDashboardPage';
 import { LenderLoginPage } from '../pages/LenderLoginPage';
 import { NotFoundPage } from '../pages/NotFoundPage';
 import { PlaceholderPage } from '../pages/PlaceholderPage';
+import { PlaygroundPage } from '../pages/PlaygroundPage';
 import { ResultPage } from '../pages/ResultPage';
 import { Layout } from './Layout';
 
@@ -31,15 +32,7 @@ export const router = createBrowserRouter([
           />
         ),
       },
-      {
-        path: '/playground',
-        element: (
-          <PlaceholderPage
-            title="Classifier Playground"
-            text="Try the sensitive-data detectors on any text."
-          />
-        ),
-      },
+      { path: '/playground', element: <PlaygroundPage /> },
       { path: '/lender/login', element: <LenderLoginPage /> },
       { path: '/lender', element: <LenderDashboardPage /> },
       { path: '*', element: <NotFoundPage /> },
