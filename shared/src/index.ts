@@ -6,6 +6,8 @@ export * from './region';
 export * from './finance';
 export * from './health';
 export * from './statement';
+export * from './rates';
+export * from './pipeline';
 export * from './crypto';
 export * from './randomizedResponse';
 export * from './schemas/raw';
