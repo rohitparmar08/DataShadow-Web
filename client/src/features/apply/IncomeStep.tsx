@@ -1,12 +1,14 @@
 import { EMPLOYMENT_LABELS, EMPLOYMENT_TYPES } from '@datashadow/shared';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Controller, useForm } from 'react-hook-form';
+import { FieldMarker } from '../../components/FieldMarker';
 import { FieldShell, Select, TextArea } from '../../components/ui';
-import { readStatement, useApplication } from '../../stores/application';
+import { useLiveReport } from '../../lib/useLiveReport';
 import { fieldMeta } from './fieldMeta';
 import { MoneyInput } from './MoneyInput';
 import { incomeSchema, type IncomeValues } from './schemas';
-import { StatementUpload } from './StatementUpload';
+import { NotesInsight } from './NotesInsight';
+import { StatementSummary, StatementUpload } from './StatementUpload';
 import { StepNav } from './StepNav';
 
 export function IncomeStep({
@@ -25,17 +27,8 @@ export function IncomeStep({
     watch,
     formState: { errors },
   } = useForm<IncomeValues>({ resolver: zodResolver(incomeSchema), defaultValues: defaults });
-  const employmentType = watch('employmentType');
-  const statement = useApplication((s) => s.statement);
-  const setStatement = useApplication((s) => s.setStatement);
-
-  const submit = (values: IncomeValues) => {
-    // employment type decides which credits count as income, so re-read the statement if it changed
-    if (statement && values.employmentType !== defaults.employmentType) {
-      setStatement(readStatement(statement.name, statement.text, values.employmentType));
-    }
-    onNext(values);
-  };
+  useLiveReport(watch);
+  const declaredIncome = watch('monthlyIncome');
 
   const emp = fieldMeta('employmentType');
   const income = fieldMeta('monthlyIncome');
@@ -43,9 +36,14 @@ export function IncomeStep({
   const notes = fieldMeta('notes');
 
   return (
-    <form onSubmit={handleSubmit(submit)} noValidate aria-label="Income">
+    <form onSubmit={handleSubmit(onNext)} noValidate aria-label="Income">
       <div className="grid gap-4 sm:grid-cols-2">
-        <FieldShell id={emp.id} label={emp.label} error={errors.employmentType?.message}>
+        <FieldShell
+          id={emp.id}
+          label={emp.label}
+          error={errors.employmentType?.message}
+          aside={<FieldMarker id="employmentType" />}
+        >
           <Select id={emp.id} {...register('employmentType')}>
             {EMPLOYMENT_TYPES.map((t) => (
               <option key={t} value={t}>
@@ -59,6 +57,7 @@ export function IncomeStep({
           label={income.label}
           error={errors.monthlyIncome ? 'Enter your monthly income' : undefined}
           hint="Take-home, per month"
+          aside={<FieldMarker id="monthlyIncome" />}
         >
           <Controller
             control={control}
@@ -80,6 +79,7 @@ export function IncomeStep({
           label={emi.label}
           error={errors.existingEmi ? 'Enter 0 if you have none' : undefined}
           hint="Total of all current loan EMIs"
+          aside={<FieldMarker id="existingEmi" />}
         >
           <Controller
             control={control}
@@ -97,7 +97,10 @@ export function IncomeStep({
           />
         </FieldShell>
         <div className="sm:col-span-2">
-          <StatementUpload employmentType={employmentType} />
+          <StatementUpload />
+          <div className="mt-2">
+            <StatementSummary declaredIncome={declaredIncome} />
+          </div>
         </div>
         <div className="sm:col-span-2">
           <FieldShell
@@ -105,9 +108,13 @@ export function IncomeStep({
             label={notes.label}
             error={errors.notes?.message}
             hint="Optional, up to 500 characters"
+            aside={<FieldMarker id="notes" />}
           >
             <TextArea id={notes.id} maxLength={500} rows={3} {...register('notes')} />
           </FieldShell>
+          <div className="mt-2">
+            <NotesInsight />
+          </div>
         </div>
       </div>
       <StepNav onBack={onBack} />
