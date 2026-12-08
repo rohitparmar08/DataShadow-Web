@@ -129,7 +129,7 @@ export const tenureCompareResponseSchema = z
   .strict();
 export type TenureCompareResponse = z.infer<typeof tenureCompareResponseSchema>;
 
-const offerSummarySchema = z
+export const offerSummarySchema = z
   .object({
     annualRatePct: z.number().min(0).max(40),
     eligibleAmountBand: loanAmountBandSchema.nullable(),

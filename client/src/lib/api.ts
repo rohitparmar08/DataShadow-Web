@@ -48,6 +48,30 @@ export class NetworkUnavailableError extends Error {
   }
 }
 
+export interface ReceiptDto {
+  applicationPublicId: string | null;
+  endpoint: string;
+  mode: string;
+  accepted: boolean;
+  bytes: number;
+  payload: unknown;
+  findings: { path: string; type: string }[] | null;
+  createdAt: string;
+}
+
+export interface TraditionalRecordDto {
+  publicId: string;
+  rawProfile: Record<string, unknown>;
+  result: TraditionalResponse;
+  createdAt: string;
+}
+
+export interface ServerViewResponse {
+  application: ApplicationRecordDto;
+  receipts: ReceiptDto[];
+  traditional: TraditionalRecordDto | null;
+}
+
 export interface RateEstimate {
   n: number;
   estimate: number;
@@ -209,7 +233,7 @@ export const api = {
   dsSignals: (body: SignalRequest) => request<{ ok: true }>('/api/ds/signals', { body }),
   guardTest: (body: unknown) => request<unknown>('/api/ds/quote', { body, guardTest: true }),
   serverView: (publicId: string, compare?: string) =>
-    request<unknown>(
+    request<ServerViewResponse>(
       `/api/server-view/${encodeURIComponent(publicId)}${
         compare ? `?compare=${encodeURIComponent(compare)}` : ''
       }`,

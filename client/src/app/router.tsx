@@ -6,6 +6,7 @@ import { NotFoundPage } from '../pages/NotFoundPage';
 import { PlaceholderPage } from '../pages/PlaceholderPage';
 import { PlaygroundPage } from '../pages/PlaygroundPage';
 import { ResultPage } from '../pages/ResultPage';
+import { ServerViewPage } from '../pages/ServerViewPage';
 import { Layout } from './Layout';
 
 export const router = createBrowserRouter([
@@ -14,15 +15,7 @@ export const router = createBrowserRouter([
     children: [
       { path: '/', element: <ApplyPage /> },
       { path: '/result', element: <ResultPage /> },
-      {
-        path: '/server-view',
-        element: (
-          <PlaceholderPage
-            title="Server View"
-            text="What the server stored for each application."
-          />
-        ),
-      },
+      { path: '/server-view', element: <ServerViewPage /> },
       {
         path: '/report',
         element: (
