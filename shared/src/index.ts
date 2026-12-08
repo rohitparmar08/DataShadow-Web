@@ -15,3 +15,8 @@ export * from './personas';
 export * from './detectors/luhn';
 export * from './detectors/detectors';
 export * from './classifier/classifier';
+export * from './transforms';
+export * from './schemas/ds';
+export * from './payloads';
+export * from './policy/registry';
+export * from './policy/decide';
