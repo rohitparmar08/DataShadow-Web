@@ -11,7 +11,8 @@ if (!url) {
   console.warn('TEST_DATABASE_URL is not set, skipping database integration tests');
 }
 
-describe.skipIf(!url)('database integration', () => {
+// a hosted database can take several seconds to wake from idle on the first query
+describe.skipIf(!url)('database integration', { timeout: 30_000 }, () => {
   const prisma = new PrismaClient({ datasources: { db: { url: url ?? '' } } });
   const app = createApp({
     repo: createPrismaRepo(prisma),
