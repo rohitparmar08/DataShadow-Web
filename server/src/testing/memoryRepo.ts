@@ -66,6 +66,29 @@ export function createMemoryRepo(
       keys.set(idempotencyKey, publicId);
       return { record, created: true };
     },
+    insightCounts: async () => {
+      const tally = (key: keyof ApplicationRecord) => {
+        const out: Record<string, number> = {};
+        for (const a of applications) {
+          const k = String(a[key] ?? 'none');
+          out[k] = (out[k] ?? 0) + 1;
+        }
+        return out;
+      };
+      const smokers = signals.filter((s) => s.smokerBit !== null);
+      return {
+        total: applications.length,
+        byIncomeBand: tally('incomeBand'),
+        byRegion: tally('regionCode'),
+        byRiskTier: tally('riskTier'),
+        byRepayment: tally('repaymentFlag'),
+        smoker: { yes: smokers.filter((s) => s.smokerBit).length, n: smokers.length },
+        existingLoans: {
+          yes: signals.filter((s) => s.existingLoansBit).length,
+          n: signals.length,
+        },
+      };
+    },
     saveSignal: async (input) => {
       signals.push(input);
     },

@@ -6,6 +6,7 @@ import { Badge, Button, Card, PageHeader, TextArea, cx } from '../components/ui'
 import { ApiError, api } from '../lib/api';
 import type { ApplicationRecordDto } from '../lib/types';
 import { useLender } from '../stores/lender';
+import { InsightsPanel } from '../features/lender/InsightsPanel';
 
 type StatusFilter = '' | ApplicationRecordDto['status'];
 const FILTERS: { id: StatusFilter; label: string }[] = [
@@ -180,6 +181,7 @@ export function LenderDashboardPage() {
   const [data, setData] = useState<{ items: ApplicationRecordDto[]; total: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [selected, setSelected] = useState<ApplicationRecordDto | null>(null);
+  const [view, setView] = useState<'applications' | 'insights'>('applications');
 
   const handleError = useCallback(
     (err: unknown) => {
@@ -217,7 +219,7 @@ export function LenderDashboardPage() {
   return (
     <>
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <PageHeader title="Applications">
+        <PageHeader title={view === 'applications' ? 'Applications' : 'Insights'}>
           Signed in as {name}. You see bands and tokens only, never raw personal data.
         </PageHeader>
         <Button
@@ -233,23 +235,26 @@ export function LenderDashboardPage() {
         </Button>
       </div>
 
-      <div role="tablist" aria-label="Filter by status" className="mb-4 flex gap-1">
-        {FILTERS.map((f) => (
+      <div
+        role="tablist"
+        aria-label="Lender view"
+        className="mb-4 inline-flex rounded-[8px] border border-slate-200 bg-slate-100 p-0.5"
+      >
+        {(['applications', 'insights'] as const).map((v) => (
           <button
-            key={f.id || 'ALL'}
+            key={v}
             role="tab"
             type="button"
-            aria-selected={filter === f.id}
-            onClick={() => {
-              setFilter(f.id);
-              setPage(1);
-            }}
+            aria-selected={view === v}
+            onClick={() => setView(v)}
             className={cx(
-              'rounded-[8px] px-3 py-1.5 text-sm font-medium transition-colors duration-150',
-              filter === f.id ? 'bg-primary text-white' : 'text-slate-600 hover:bg-slate-100',
+              'h-8 rounded-[6px] px-3 text-sm font-medium transition-colors duration-150',
+              view === v
+                ? 'bg-white text-primary shadow-soft'
+                : 'text-slate-600 hover:text-slate-900',
             )}
           >
-            {f.label}
+            {v === 'applications' ? 'Applications' : 'Insights'}
           </button>
         ))}
       </div>
@@ -260,95 +265,122 @@ export function LenderDashboardPage() {
         </p>
       )}
 
-      <Card className="overflow-x-auto">
-        <table className="w-full min-w-[760px] text-left text-sm">
-          <thead className="border-b border-slate-200 bg-slate-50 text-slate-600">
-            <tr>
-              <th className="px-4 py-2.5 font-medium">Reference</th>
-              <th className="px-4 py-2.5 font-medium">Received</th>
-              <th className="px-4 py-2.5 font-medium">Income</th>
-              <th className="px-4 py-2.5 font-medium">Loan</th>
-              <th className="px-4 py-2.5 font-medium">Purpose</th>
-              <th className="px-4 py-2.5 font-medium">Rate</th>
-              <th className="px-4 py-2.5 font-medium">Checks</th>
-              <th className="px-4 py-2.5 font-medium">Status</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-100">
-            {data?.items.map((a) => (
-              <tr key={a.publicId} className="hover:bg-slate-50">
-                <td className="px-4 py-2.5">
-                  <button
-                    type="button"
-                    onClick={() => setSelected(a)}
-                    className="font-mono text-primary underline-offset-2 hover:underline"
-                  >
-                    {a.publicId}
-                  </button>
-                </td>
-                <td className="px-4 py-2.5 text-slate-600">
-                  {new Date(a.createdAt).toLocaleDateString('en-IN')}
-                </td>
-                <td className="px-4 py-2.5">{bandLabel(a.incomeBand)}</td>
-                <td className="px-4 py-2.5">{bandLabel(a.loanAmountBand)}</td>
-                <td className="px-4 py-2.5">{purposeLabel(a.purpose)}</td>
-                <td className="px-4 py-2.5 tabular-nums">{rateOf(a)}</td>
-                <td className="px-4 py-2.5">
-                  {a.blocklistStatus === 'REVIEW' ? (
-                    <Badge tone="warning">Review</Badge>
-                  ) : (
-                    <Badge>Clear</Badge>
-                  )}
-                </td>
-                <td className="px-4 py-2.5">
-                  <Badge tone={statusTone(a.status)}>{a.status.toLowerCase()}</Badge>
-                </td>
-              </tr>
+      {view === 'insights' ? (
+        <InsightsPanel token={token} onError={handleError} />
+      ) : (
+        <>
+          <div role="tablist" aria-label="Filter by status" className="mb-4 flex gap-1">
+            {FILTERS.map((f) => (
+              <button
+                key={f.id || 'ALL'}
+                role="tab"
+                type="button"
+                aria-selected={filter === f.id}
+                onClick={() => {
+                  setFilter(f.id);
+                  setPage(1);
+                }}
+                className={cx(
+                  'rounded-[8px] px-3 py-1.5 text-sm font-medium transition-colors duration-150',
+                  filter === f.id ? 'bg-primary text-white' : 'text-slate-600 hover:bg-slate-100',
+                )}
+              >
+                {f.label}
+              </button>
             ))}
-            {data && data.items.length === 0 && (
-              <tr>
-                <td colSpan={8} className="px-4 py-8 text-center text-slate-500">
-                  No applications here.
-                </td>
-              </tr>
-            )}
-            {!data && !error && (
-              <tr>
-                <td colSpan={8} className="px-4 py-8 text-center text-slate-500">
-                  Loading…
-                </td>
-              </tr>
-            )}
-          </tbody>
-        </table>
-      </Card>
+          </div>
 
-      <div className="mt-4 flex items-center justify-between text-sm text-slate-600">
-        <span>{data ? `${data.total} applications` : ''}</span>
-        <div className="flex items-center gap-2">
-          <Button
-            variant="secondary"
-            size="sm"
-            disabled={page <= 1}
-            onClick={() => setPage((p) => p - 1)}
-            aria-label="Previous page"
-          >
-            <ChevronLeft className="size-4" aria-hidden />
-          </Button>
-          <span className="tabular-nums">
-            Page {page} of {pages}
-          </span>
-          <Button
-            variant="secondary"
-            size="sm"
-            disabled={page >= pages}
-            onClick={() => setPage((p) => p + 1)}
-            aria-label="Next page"
-          >
-            <ChevronRight className="size-4" aria-hidden />
-          </Button>
-        </div>
-      </div>
+          <Card className="overflow-x-auto">
+            <table className="w-full min-w-[760px] text-left text-sm">
+              <thead className="border-b border-slate-200 bg-slate-50 text-slate-600">
+                <tr>
+                  <th className="px-4 py-2.5 font-medium">Reference</th>
+                  <th className="px-4 py-2.5 font-medium">Received</th>
+                  <th className="px-4 py-2.5 font-medium">Income</th>
+                  <th className="px-4 py-2.5 font-medium">Loan</th>
+                  <th className="px-4 py-2.5 font-medium">Purpose</th>
+                  <th className="px-4 py-2.5 font-medium">Rate</th>
+                  <th className="px-4 py-2.5 font-medium">Checks</th>
+                  <th className="px-4 py-2.5 font-medium">Status</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {data?.items.map((a) => (
+                  <tr key={a.publicId} className="hover:bg-slate-50">
+                    <td className="px-4 py-2.5">
+                      <button
+                        type="button"
+                        onClick={() => setSelected(a)}
+                        className="font-mono text-primary underline-offset-2 hover:underline"
+                      >
+                        {a.publicId}
+                      </button>
+                    </td>
+                    <td className="px-4 py-2.5 text-slate-600">
+                      {new Date(a.createdAt).toLocaleDateString('en-IN')}
+                    </td>
+                    <td className="px-4 py-2.5">{bandLabel(a.incomeBand)}</td>
+                    <td className="px-4 py-2.5">{bandLabel(a.loanAmountBand)}</td>
+                    <td className="px-4 py-2.5">{purposeLabel(a.purpose)}</td>
+                    <td className="px-4 py-2.5 tabular-nums">{rateOf(a)}</td>
+                    <td className="px-4 py-2.5">
+                      {a.blocklistStatus === 'REVIEW' ? (
+                        <Badge tone="warning">Review</Badge>
+                      ) : (
+                        <Badge>Clear</Badge>
+                      )}
+                    </td>
+                    <td className="px-4 py-2.5">
+                      <Badge tone={statusTone(a.status)}>{a.status.toLowerCase()}</Badge>
+                    </td>
+                  </tr>
+                ))}
+                {data && data.items.length === 0 && (
+                  <tr>
+                    <td colSpan={8} className="px-4 py-8 text-center text-slate-500">
+                      No applications here.
+                    </td>
+                  </tr>
+                )}
+                {!data && !error && (
+                  <tr>
+                    <td colSpan={8} className="px-4 py-8 text-center text-slate-500">
+                      Loading…
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </Card>
+
+          <div className="mt-4 flex items-center justify-between text-sm text-slate-600">
+            <span>{data ? `${data.total} applications` : ''}</span>
+            <div className="flex items-center gap-2">
+              <Button
+                variant="secondary"
+                size="sm"
+                disabled={page <= 1}
+                onClick={() => setPage((p) => p - 1)}
+                aria-label="Previous page"
+              >
+                <ChevronLeft className="size-4" aria-hidden />
+              </Button>
+              <span className="tabular-nums">
+                Page {page} of {pages}
+              </span>
+              <Button
+                variant="secondary"
+                size="sm"
+                disabled={page >= pages}
+                onClick={() => setPage((p) => p + 1)}
+                aria-label="Next page"
+              >
+                <ChevronRight className="size-4" aria-hidden />
+              </Button>
+            </div>
+          </div>
+        </>
+      )}
 
       {selected && (
         <Drawer

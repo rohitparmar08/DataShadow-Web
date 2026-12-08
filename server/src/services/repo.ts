@@ -60,6 +60,16 @@ export interface TraditionalRecord {
   createdAt: string;
 }
 
+export interface InsightCounts {
+  total: number;
+  byIncomeBand: Record<string, number>;
+  byRegion: Record<string, number>;
+  byRiskTier: Record<string, number>;
+  byRepayment: Record<string, number>;
+  smoker: { yes: number; n: number };
+  existingLoans: { yes: number; n: number };
+}
+
 export interface ListQuery {
   status?: ApplicationStatus;
   page: number;
@@ -79,6 +89,7 @@ export interface Repo {
     publicId: string,
     input: NewApplication,
   ): Promise<{ record: ApplicationRecord; created: boolean }>;
+  insightCounts(): Promise<InsightCounts>;
   saveSignal(input: {
     smokerBit: boolean | null;
     existingLoansBit: boolean;

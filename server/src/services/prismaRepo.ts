@@ -137,6 +137,45 @@ export function createPrismaRepo(prisma: PrismaClient): Repo {
       }
     },
 
+    async insightCounts() {
+      const count = async (by: 'incomeBand' | 'regionCode' | 'riskTier' | 'repaymentFlag') => {
+        const rows = await prisma.dsApplication.groupBy({ by: [by], _count: { _all: true } });
+        return Object.fromEntries(
+          rows.map((r) => [String(r[by] ?? 'none'), r._count._all]),
+        ) as Record<string, number>;
+      };
+      const [
+        total,
+        byIncomeBand,
+        byRegion,
+        byRiskTier,
+        byRepayment,
+        smokerN,
+        smokerYes,
+        loansN,
+        loansYes,
+      ] = await Promise.all([
+        prisma.dsApplication.count(),
+        count('incomeBand'),
+        count('regionCode'),
+        count('riskTier'),
+        count('repaymentFlag'),
+        prisma.insightSignal.count({ where: { smokerBit: { not: null } } }),
+        prisma.insightSignal.count({ where: { smokerBit: true } }),
+        prisma.insightSignal.count(),
+        prisma.insightSignal.count({ where: { existingLoansBit: true } }),
+      ]);
+      return {
+        total,
+        byIncomeBand,
+        byRegion,
+        byRiskTier,
+        byRepayment,
+        smoker: { yes: smokerYes, n: smokerN },
+        existingLoans: { yes: loansYes, n: loansN },
+      };
+    },
+
     async saveSignal({ smokerBit, existingLoansBit, day }) {
       await prisma.insightSignal.create({
         data: { smokerBit, existingLoansBit, day: new Date(`${day}T00:00:00.000Z`) },

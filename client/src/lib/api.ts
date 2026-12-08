@@ -48,6 +48,23 @@ export class NetworkUnavailableError extends Error {
   }
 }
 
+export interface RateEstimate {
+  n: number;
+  estimate: number;
+  low: number;
+  high: number;
+}
+
+export interface LenderInsights {
+  total: number;
+  byIncomeBand: Record<string, number>;
+  byRegion: Record<string, number>;
+  byRiskTier: Record<string, number>;
+  byRepayment: Record<string, number>;
+  smokers: RateEstimate;
+  existingLoans: RateEstimate;
+}
+
 export class PiiBlockedError extends Error {
   constructor(public readonly findings: { path: string; type: string }[]) {
     super(`Stopped before sending: ${findings.map((f) => `${f.type} at ${f.path}`).join(', ')}.`);
@@ -215,6 +232,7 @@ export const api = {
       pageSize: number;
     }>(`/api/lender/applications?${params.toString()}`, { token });
   },
+  lenderInsights: (token: string) => request<LenderInsights>('/api/lender/insights', { token }),
   lenderApplication: (token: string, publicId: string) =>
     request<ApplicationRecordDto>(`/api/lender/applications/${encodeURIComponent(publicId)}`, {
       token,

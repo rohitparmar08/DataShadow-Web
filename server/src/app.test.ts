@@ -181,4 +181,27 @@ describe('lender routes', () => {
     const missing = await request(app).get('/api/lender/applications/DS-NOPE-999').set(auth);
     expect(missing.status).toBe(404);
   });
+
+  it('serve insights with randomized-response estimates', async () => {
+    const login = await request(app)
+      .post('/api/lender/login')
+      .send({ email: 'lender@example.com', password: 'demo-password' });
+    const auth = { Authorization: `Bearer ${login.body.token}` };
+    for (let i = 0; i < 40; i++) {
+      await repo.saveSignal({
+        smokerBit: i % 4 === 0,
+        existingLoansBit: i % 2 === 0,
+        day: '2026-12-01',
+      });
+    }
+    expect((await request(app).get('/api/lender/insights')).status).toBe(401);
+    const res = await request(app).get('/api/lender/insights').set(auth);
+    expect(res.status).toBe(200);
+    expect(res.body.total).toBe(1);
+    expect(res.body.byIncomeBand).toEqual({ INC_75K_1L: 1 });
+    expect(res.body.smokers.n).toBe(40);
+    expect(res.body.smokers.low).toBeLessThanOrEqual(res.body.smokers.estimate);
+    expect(res.body.smokers.high).toBeGreaterThanOrEqual(res.body.smokers.estimate);
+    expect(res.body.existingLoans.n).toBe(40);
+  });
 });

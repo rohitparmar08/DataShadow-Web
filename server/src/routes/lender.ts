@@ -1,3 +1,4 @@
+import { estimateRandomizedResponse } from '@datashadow/shared';
 import bcrypt from 'bcryptjs';
 import { Router } from 'express';
 import rateLimit from 'express-rate-limit';
@@ -55,6 +56,29 @@ export function lenderRouter(repo: Repo, jwtSecret: string): Router {
     if (!parsed.success) throw validationError(parsed.error);
     const { items, total } = await repo.listApplications(parsed.data);
     res.json({ items, total, page: parsed.data.page, pageSize: parsed.data.pageSize });
+  });
+
+  router.get('/lender/insights', auth, async (_req, res) => {
+    const counts = await repo.insightCounts();
+    const estimate = ({ yes, n }: { yes: number; n: number }) => {
+      const { estimate: value, standardError } = estimateRandomizedResponse(yes, n);
+      const clamp = (x: number) => Math.min(1, Math.max(0, x));
+      return {
+        n,
+        estimate: value,
+        low: clamp(value - 1.96 * standardError),
+        high: clamp(value + 1.96 * standardError),
+      };
+    };
+    res.json({
+      total: counts.total,
+      byIncomeBand: counts.byIncomeBand,
+      byRegion: counts.byRegion,
+      byRiskTier: counts.byRiskTier,
+      byRepayment: counts.byRepayment,
+      smokers: estimate(counts.smoker),
+      existingLoans: estimate(counts.existingLoans),
+    });
   });
 
   router.get('/lender/applications/:publicId', auth, async (req, res) => {
