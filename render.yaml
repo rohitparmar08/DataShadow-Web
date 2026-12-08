@@ -1,0 +1,21 @@
+services:
+  - type: web
+    name: datashadow-api
+    runtime: node
+    plan: free
+    buildCommand: npm ci && npm run build -w shared && npm run build -w server && npx prisma migrate deploy --schema server/prisma/schema.prisma
+    startCommand: npm run start -w server
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: '22'
+      - key: DATABASE_URL
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: LENDER_EMAIL
+        sync: false
+      - key: LENDER_PASSWORD
+        sync: false
+      - key: CORS_ORIGIN
+        sync: false
