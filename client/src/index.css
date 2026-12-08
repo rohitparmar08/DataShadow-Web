@@ -55,3 +55,22 @@
     }
   }
 }
+
+@keyframes ds-flash {
+  from {
+    background-color: rgb(14 159 154 / 0.18);
+  }
+  to {
+    background-color: transparent;
+  }
+}
+
+.status-flash {
+  animation: ds-flash 200ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .status-flash {
+    animation: none;
+  }
+}

@@ -4,31 +4,64 @@ import {
   FORM_STEPS,
   type FieldClassification,
   type FieldDef,
+  type Mode,
 } from '@datashadow/shared';
+import { ArrowRight, EyeOff, Hash, Lock, Send, TriangleAlert, type LucideIcon } from 'lucide-react';
+import { useApplication } from '../stores/application';
 import { useClassification } from '../stores/classification';
 import { useModeStore } from '../stores/mode';
 import { CATEGORY_COLORS, CATEGORY_ICONS, cx } from './ui';
 
-function statusOf(c: FieldClassification | undefined, traditional: boolean) {
-  if (!c?.hasValue) return { text: 'Empty', tone: 'text-slate-400' };
-  return traditional
-    ? { text: 'Collected · sent raw when you submit in Traditional', tone: 'text-danger' }
-    : { text: 'Collected · stays in this browser', tone: 'text-success' };
+interface Status {
+  text: string;
+  tone: string;
+  icon: LucideIcon | null;
+}
+
+function statusOf(
+  field: FieldDef,
+  c: FieldClassification | undefined,
+  mode: Mode,
+  sentRaw: boolean,
+): Status {
+  if (!c?.hasValue) return { text: 'Empty', tone: 'text-slate-400', icon: null };
+  if (mode === 'TRADITIONAL') {
+    return sentRaw
+      ? { text: 'Sent raw', tone: 'text-danger', icon: TriangleAlert }
+      : { text: 'Will be sent raw on submit', tone: 'text-danger', icon: TriangleAlert };
+  }
+  const h = field.handling[mode];
+  switch (h.kind) {
+    case 'STAYS_LOCAL':
+      return { text: 'Stays local', tone: 'text-success', icon: Lock };
+    case 'DERIVED':
+    case 'REDACTED':
+      return { text: `Transformed → ${h.sends}`, tone: 'text-primary', icon: ArrowRight };
+    case 'PRIVATE_LOOKUP':
+      return { text: 'Private lookup', tone: 'text-accent', icon: Hash };
+    case 'NOT_SENT':
+      return { text: 'Not sent', tone: 'text-slate-500', icon: EyeOff };
+    case 'SENT':
+      return { text: 'Sent as is, not sensitive', tone: 'text-slate-500', icon: Send };
+  }
 }
 
 function Chip({
   field,
   c,
-  traditional,
+  mode,
+  sentRaw,
 }: {
   field: FieldDef;
   c: FieldClassification | undefined;
-  traditional: boolean;
+  mode: Mode;
+  sentRaw: boolean;
 }) {
   const category = c?.category ?? field.category;
   const level = c?.level ?? field.level;
   const Icon = CATEGORY_ICONS[category];
-  const status = statusOf(c, traditional);
+  const status = statusOf(field, c, mode, sentRaw);
+  const StatusIcon = status.icon;
   return (
     <li className="group relative">
       <div
@@ -46,7 +79,13 @@ function Chip({
         </span>
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm font-medium text-slate-800">{field.label}</span>
-          <span className={cx('block text-xs', status.tone)}>{status.text}</span>
+          <span
+            key={status.text}
+            className={cx('status-flash flex items-center gap-1 rounded text-xs', status.tone)}
+          >
+            {StatusIcon && <StatusIcon className="size-3 shrink-0" aria-hidden />}
+            {status.text}
+          </span>
         </span>
         <span className="text-right text-xs">
           <span className="block font-medium text-slate-700">{CATEGORY_LABELS[category]}</span>
@@ -79,7 +118,8 @@ function Chip({
 
 export function XrayTab() {
   const fields = useClassification((s) => s.fields);
-  const traditional = useModeStore((s) => s.mode === 'TRADITIONAL');
+  const mode = useModeStore((s) => s.mode);
+  const sentRaw = useApplication((s) => s.result?.mode === 'TRADITIONAL');
   return (
     <div className="space-y-4 overflow-auto px-4 py-3">
       <p className="text-sm text-slate-600">
@@ -92,7 +132,7 @@ export function XrayTab() {
           </h3>
           <ul className="space-y-1.5">
             {FIELDS.filter((f) => f.step === step).map((f) => (
-              <Chip key={f.id} field={f} c={fields[f.id]} traditional={traditional} />
+              <Chip key={f.id} field={f} c={fields[f.id]} mode={mode} sentRaw={sentRaw} />
             ))}
           </ul>
         </section>
