@@ -1,3 +1,4 @@
+import type { RateCard } from '@datashadow/shared';
 import Dexie, { type EntityTable } from 'dexie';
 
 interface KeyRow {
@@ -12,21 +13,43 @@ export interface VaultRow {
   updatedAt: number;
 }
 
+export interface RateCardRow {
+  version: number;
+  fetchedAt: number;
+  card: RateCard;
+}
+
+export interface OutboxRow {
+  id?: number;
+  kind: 'quote' | 'blocklist' | 'submit' | 'signals';
+  endpoint: string;
+  payload: unknown;
+  idempotencyKey: string;
+  createdAt: number;
+  attempts: number;
+  lastError: string | null;
+  nextAttemptAt: number;
+}
+
 // dexie gives a small typed wrapper over IndexedDB, which can store CryptoKey objects directly
 class VaultDb extends Dexie {
   keys!: EntityTable<KeyRow, 'id'>;
   vault!: EntityTable<VaultRow, 'id'>;
+  rateCards!: EntityTable<RateCardRow, 'version'>;
+  outbox!: EntityTable<OutboxRow, 'id'>;
 
   constructor() {
     super('datashadow');
     this.version(1).stores({ keys: 'id', vault: 'id, updatedAt' });
+    // the public rate card and already-transformed requests are not personal data, so they sit outside the cipher
+    this.version(2).stores({ rateCards: 'version, fetchedAt', outbox: '++id, createdAt' });
   }
 }
 
 let db: VaultDb | null = null;
 const KEY_ID = 'vault-key';
 
-function database(): VaultDb {
+export function database(): VaultDb {
   db ??= new VaultDb();
   return db;
 }

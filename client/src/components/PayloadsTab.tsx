@@ -1,9 +1,9 @@
 import { scanText } from '@datashadow/shared';
 import { ArrowLeft, FlaskConical, Inbox, ShieldCheck, TriangleAlert } from 'lucide-react';
 import { useState } from 'react';
-import { buildGuardTestBody } from '../features/precheck/guardTest';
-import { api } from '../lib/api';
+import { runGuardTest } from '../features/precheck/guardTest';
 import { countRawSensitive, rawCountFor, rawSensitiveValuesIn } from '../lib/rawCount';
+import { useOutbox } from '../outbox/outbox';
 import { useDecisions } from '../stores/decisions';
 import { useModeStore } from '../stores/mode';
 import { usePanel } from '../stores/panel';
@@ -149,19 +149,11 @@ function Counters() {
 }
 
 function GuardTestButton() {
-  const select = usePanel((s) => s.selectRequest);
   const [busy, setBusy] = useState(false);
   const run = async () => {
     setBusy(true);
-    try {
-      await api.guardTest(buildGuardTestBody());
-    } catch {
-      // the 422 is the expected outcome; the log entry carries it
-    } finally {
-      const [latest] = useRequestLog.getState().entries;
-      if (latest?.guardTest) select(latest.id);
-      setBusy(false);
-    }
+    await runGuardTest();
+    setBusy(false);
   };
   return (
     <div className="flex items-center justify-between gap-3 border-b border-slate-200 px-4 py-2">
@@ -177,8 +169,61 @@ function GuardTestButton() {
   );
 }
 
+const KIND_LABEL = {
+  quote: 'Binding quote',
+  blocklist: 'PAN lookup',
+  submit: 'Send to lender',
+  signals: 'Insight signals',
+} as const;
+
+function QueuedList() {
+  const items = useOutbox((s) => s.items);
+  const [open, setOpen] = useState<number | null>(null);
+  if (items.length === 0) return null;
+  return (
+    <div className="border-b border-slate-200">
+      <p className="px-4 pt-3 text-sm font-medium text-slate-700">
+        Queued until the connection is back
+      </p>
+      <ul className="divide-y divide-slate-100">
+        {items.map((item) => (
+          <li key={item.id}>
+            <button
+              type="button"
+              aria-expanded={open === item.id}
+              onClick={() => setOpen(open === item.id ? null : (item.id ?? null))}
+              className="flex w-full items-center gap-3 px-4 py-2.5 text-left text-sm hover:bg-slate-50 focus-visible:bg-slate-50"
+            >
+              <span className="w-12 font-mono text-xs font-medium text-slate-600">POST</span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate font-mono text-xs text-slate-800">
+                  {item.endpoint}
+                </span>
+                <span className="text-xs text-slate-500">
+                  {KIND_LABEL[item.kind]} · {formatBytes(bytesOf(item.payload))}
+                  {item.attempts > 0 ? ` · ${item.attempts} tries` : ''}
+                </span>
+              </span>
+              <Badge tone="warning">Queued</Badge>
+            </button>
+            {open === item.id && (
+              <div className="px-4 pb-3">
+                <JsonWithPii value={item.payload} />
+              </div>
+            )}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+const encoder = new TextEncoder();
+const bytesOf = (v: unknown) => encoder.encode(JSON.stringify(v)).length;
+
 export function PayloadsTab() {
   const entries = useRequestLog((s) => s.entries);
+  const queued = useOutbox((s) => s.items.length);
   const selected = usePanel((s) => s.selectedRequestId);
   const select = usePanel((s) => s.selectRequest);
   const entry = entries.find((e) => e.id === selected);
@@ -187,7 +232,8 @@ export function PayloadsTab() {
     <div className="flex min-h-0 flex-1 flex-col">
       <Counters />
       <GuardTestButton />
-      {entries.length === 0 ? (
+      <QueuedList />
+      {entries.length === 0 && queued === 0 ? (
         <EmptyState icon={Inbox} title="Nothing has left the browser yet">
           Every request the app makes shows up here with its exact body.
         </EmptyState>

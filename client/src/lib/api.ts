@@ -6,6 +6,7 @@ import type {
 } from './types';
 import {
   scanObject,
+  type Mode,
   type ApplicationSubmit,
   type BlocklistRangeRequest,
   type BlocklistRangeResponse,
@@ -17,10 +18,12 @@ import {
   type TenureCompareResponse,
 } from '@datashadow/shared';
 import { useModeStore } from '../stores/mode';
+import { isEffectivelyOnline, useNetwork } from '../stores/network';
 import { useRequestLog } from '../stores/requestLog';
 
 export const API_URL = (import.meta.env.VITE_API_URL ?? 'http://localhost:4000').replace(/\/$/, '');
 export const REQUEST_TIMEOUT_MS = 15_000;
+export const SLOW_DELAY_MS = 2500;
 
 export class ApiError extends Error {
   constructor(
@@ -58,6 +61,8 @@ interface RequestOptions {
   token?: string | null;
   signal?: AbortSignal;
   headers?: Record<string, string>;
+  // the baseline always records itself as Traditional, even when started from a DataShadow page
+  mode?: Mode;
   // the labelled "Test server guard" button is the only caller allowed past the client check
   guardTest?: boolean;
 }
@@ -92,7 +97,7 @@ function safeJson(text: string): unknown {
 export async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const method = options.method ?? (options.body === undefined ? 'GET' : 'POST');
   const payload = options.body === undefined ? undefined : JSON.stringify(options.body);
-  const mode = useModeStore.getState().mode;
+  const mode = options.mode ?? useModeStore.getState().mode;
   const findings = scanObject(options.body ?? null).map(({ path, type }) => ({ path, type }));
   const blocked =
     path.startsWith(DS_PREFIX) &&
@@ -119,9 +124,14 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
     throw new PiiBlockedError(findings);
   }
 
-  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+  if (!isEffectivelyOnline()) {
     log.update(id, { error: 'offline' });
     throw new NetworkUnavailableError('offline');
+  }
+  if (useNetwork.getState().sim === 'slow') {
+    await new Promise((r) =>
+      setTimeout(r, SLOW_DELAY_MS + Math.round((Math.random() - 0.5) * 600)),
+    );
   }
 
   const controller = new AbortController();
@@ -167,6 +177,7 @@ export const api = {
   traditionalPrecheck: (profile: RawProfile, statementCsv: string | null) =>
     request<TraditionalResponse>('/api/traditional/precheck', {
       body: { profile, statementCsv },
+      mode: 'TRADITIONAL',
     }),
   dsQuote: (body: QuoteRequest) => request<QuoteResponse>('/api/ds/quote', { body }),
   dsBlocklistRange: (body: BlocklistRangeRequest) =>
