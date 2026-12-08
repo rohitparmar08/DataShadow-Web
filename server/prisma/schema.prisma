@@ -1,0 +1,119 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum AdjustmentKind {
+  REGION
+  ZONE
+  PURPOSE
+  REPAYMENT
+  PROMO
+}
+
+enum BlocklistStatus {
+  CLEAR
+  REVIEW
+  UNKNOWN
+}
+
+enum ApplicationStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+model RateCard {
+  id            Int      @id @default(autoincrement())
+  version       Int      @unique
+  effectiveFrom DateTime
+  data          Json
+  createdAt     DateTime @default(now())
+}
+
+model QuoteAdjustment {
+  id              Int            @id @default(autoincrement())
+  kind            AdjustmentKind
+  key             String
+  rateDeltaBps    Int
+  multiplierDelta Float?
+  label           String
+  active          Boolean        @default(true)
+
+  @@unique([kind, key])
+}
+
+model BlocklistEntry {
+  id     Int    @id @default(autoincrement())
+  hash   String @unique @db.Char(64)
+  prefix String @db.Char(3)
+
+  @@index([prefix])
+}
+
+model TraditionalApplication {
+  id         Int      @id @default(autoincrement())
+  publicId   String   @unique
+  rawProfile Json
+  result     Json
+  createdAt  DateTime @default(now())
+}
+
+model DsApplication {
+  id              Int               @id @default(autoincrement())
+  publicId        String            @unique
+  idempotencyKey  String?           @unique
+  mode            String
+  ageBand         String
+  incomeBand      String
+  emiRatioBand    String
+  regionCode      String?
+  employmentType  String
+  loanAmountBand  String
+  tenureMonths    Int
+  purpose         String
+  coverOptIn      Boolean
+  riskTier        Int?
+  repaymentFlag   String
+  panToken        String
+  blocklistStatus BlocklistStatus   @default(UNKNOWN)
+  notesRedacted   String?
+  offerSummary    Json
+  status          ApplicationStatus @default(PENDING)
+  lenderNote      String?
+  createdAt       DateTime          @default(now())
+
+  @@index([status, createdAt])
+}
+
+model Receipt {
+  id                  Int      @id @default(autoincrement())
+  applicationPublicId String?
+  endpoint            String
+  mode                String
+  accepted            Boolean
+  bytes               Int
+  payload             Json?
+  findings            Json?
+  createdAt           DateTime @default(now())
+
+  @@index([createdAt])
+}
+
+model InsightSignal {
+  id               Int      @id @default(autoincrement())
+  smokerBit        Boolean?
+  existingLoansBit Boolean
+  day              DateTime @db.Date
+}
+
+model LenderUser {
+  id           Int    @id @default(autoincrement())
+  email        String @unique
+  passwordHash String
+  name         String
+}

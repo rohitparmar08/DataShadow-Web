@@ -1,0 +1,8 @@
+node_modules
+dist
+dev-dist
+coverage
+package-lock.json
+server/prisma/migrations
+client/public/samples
+*.md
