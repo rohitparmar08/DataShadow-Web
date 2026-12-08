@@ -2,6 +2,7 @@ import { createBrowserRouter } from 'react-router-dom';
 import { ApplyPage } from '../pages/ApplyPage';
 import { NotFoundPage } from '../pages/NotFoundPage';
 import { PlaceholderPage } from '../pages/PlaceholderPage';
+import { ResultPage } from '../pages/ResultPage';
 import { Layout } from './Layout';
 
 export const router = createBrowserRouter([
@@ -9,6 +10,7 @@ export const router = createBrowserRouter([
     element: <Layout />,
     children: [
       { path: '/', element: <ApplyPage /> },
+      { path: '/result', element: <ResultPage /> },
       {
         path: '/server-view',
         element: (
