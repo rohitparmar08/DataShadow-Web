@@ -1,9 +1,10 @@
-import { ChevronUp, ListChecks, ScanEye } from 'lucide-react';
+import { ChevronUp, ListChecks } from 'lucide-react';
 import { useEffect, type KeyboardEvent } from 'react';
 import { countRawSensitive } from '../lib/rawCount';
 import { usePanel, type PanelTab } from '../stores/panel';
 import { useRequestLog } from '../stores/requestLog';
 import { PayloadsTab } from './PayloadsTab';
+import { XrayTab } from './XrayTab';
 import { EmptyState, cx } from './ui';
 
 const TABS: { id: PanelTab; label: string }[] = [
@@ -70,11 +71,7 @@ function PanelBody() {
         className="flex min-h-0 flex-1 flex-col"
       >
         {tab === 'payloads' && <PayloadsTab />}
-        {tab === 'xray' && (
-          <EmptyState icon={ScanEye} title="Field X-ray is coming">
-            Each field’s sensitivity and where it goes will show here.
-          </EmptyState>
-        )}
+        {tab === 'xray' && <XrayTab />}
         {tab === 'decisions' && (
           <EmptyState icon={ListChecks} title="No decisions yet">
             In Traditional mode everything is sent raw, so there is nothing to decide.

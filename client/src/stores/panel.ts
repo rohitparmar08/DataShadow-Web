@@ -12,7 +12,7 @@ interface PanelState {
 }
 
 export const usePanel = create<PanelState>()((set) => ({
-  tab: 'payloads',
+  tab: 'xray',
   selectedRequestId: null,
   sheetOpen: false,
   setTab: (tab) => set({ tab }),
