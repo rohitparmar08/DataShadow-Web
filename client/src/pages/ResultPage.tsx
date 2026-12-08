@@ -1,7 +1,7 @@
 import { formatInr } from '@datashadow/shared';
 import { CircleCheck, CircleAlert, Info, ShieldAlert } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { Badge, Button, Card, PageHeader } from '../components/ui';
+import { Badge, Card, PageHeader } from '../components/ui';
 import { useApplication } from '../stores/application';
 
 function Row({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
@@ -138,8 +138,11 @@ export function ResultPage() {
       )}
 
       <div className="mt-6 flex gap-3">
-        <Link to="/">
-          <Button variant="secondary">Edit answers</Button>
+        <Link
+          to="/"
+          className="inline-flex h-10 items-center rounded-[8px] border border-slate-300 bg-white px-4 font-medium text-slate-800 transition-colors duration-150 hover:bg-slate-50"
+        >
+          Edit answers
         </Link>
       </div>
     </div>
