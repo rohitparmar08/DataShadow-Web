@@ -1,6 +1,8 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
+import { FieldMarker } from '../../components/FieldMarker';
 import { FieldShell, TextInput } from '../../components/ui';
+import { useLiveReport } from '../../lib/useLiveReport';
 import { fieldMeta, formatAadhaarInput, formatPanInput } from './fieldMeta';
 import { identitySchema, type IdentityValues } from './schemas';
 import { StepNav } from './StepNav';
@@ -18,8 +20,10 @@ export function IdentityStep({
     register,
     handleSubmit,
     setValue,
+    watch,
     formState: { errors },
   } = useForm<IdentityValues>({ resolver: zodResolver(identitySchema), defaultValues: defaults });
+  useLiveReport(watch);
 
   const text = (
     key: keyof IdentityValues,
@@ -28,7 +32,13 @@ export function IdentityStep({
     const meta = fieldMeta(key);
     const error = errors[key]?.message;
     return (
-      <FieldShell id={meta.id} label={meta.label} error={error} hint={opts.hint}>
+      <FieldShell
+        id={meta.id}
+        label={meta.label}
+        error={error}
+        hint={opts.hint}
+        aside={<FieldMarker id={key} />}
+      >
         <TextInput
           id={meta.id}
           type={opts.type ?? 'text'}
@@ -59,6 +69,7 @@ export function IdentityStep({
           label={panMeta.label}
           error={errors.pan?.message}
           hint="10 characters, like ABCPE1234F"
+          aside={<FieldMarker id="pan" />}
         >
           <TextInput
             id={panMeta.id}
@@ -79,6 +90,7 @@ export function IdentityStep({
           label={aadhaarMeta.label}
           error={errors.aadhaar?.message}
           hint="12 digits"
+          aside={<FieldMarker id="aadhaar" />}
         >
           <TextInput
             id={aadhaarMeta.id}

@@ -140,7 +140,9 @@ export function Toggle({
   label,
   description,
   id,
+  aside,
 }: {
+  aside?: ReactNode;
   checked: boolean;
   onChange: (value: boolean) => void;
   label: string;
@@ -152,9 +154,12 @@ export function Toggle({
   return (
     <div className="flex items-start justify-between gap-4">
       <div>
-        <label htmlFor={toggleId} className="text-sm font-medium text-slate-800">
-          {label}
-        </label>
+        <div className="flex items-center gap-2">
+          <label htmlFor={toggleId} className="text-sm font-medium text-slate-800">
+            {label}
+          </label>
+          {aside}
+        </div>
         {description && <p className="text-sm text-slate-500">{description}</p>}
       </div>
       <button

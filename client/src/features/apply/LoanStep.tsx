@@ -1,7 +1,9 @@
 import { PURPOSE_LABELS, PURPOSES, TENURES } from '@datashadow/shared';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Controller, useForm } from 'react-hook-form';
+import { FieldMarker } from '../../components/FieldMarker';
 import { FieldShell, Select } from '../../components/ui';
+import { useLiveReport } from '../../lib/useLiveReport';
 import { fieldMeta } from './fieldMeta';
 import { MoneyInput } from './MoneyInput';
 import { loanSchema, type LoanValues } from './schemas';
@@ -20,8 +22,10 @@ export function LoanStep({
     control,
     register,
     handleSubmit,
+    watch,
     formState: { errors },
   } = useForm<LoanValues>({ resolver: zodResolver(loanSchema), defaultValues: defaults });
+  useLiveReport(watch);
   const amount = fieldMeta('loanAmount');
   const tenure = fieldMeta('tenureMonths');
   const purpose = fieldMeta('purpose');
@@ -35,6 +39,7 @@ export function LoanStep({
             label={amount.label}
             error={errors.loanAmount ? 'Enter an amount from ₹50,000 to ₹25,00,000' : undefined}
             hint="₹50,000 to ₹25,00,000"
+            aside={<FieldMarker id="loanAmount" />}
           >
             <Controller
               control={control}
@@ -56,6 +61,7 @@ export function LoanStep({
           id={tenure.id}
           label={tenure.label}
           error={errors.tenureMonths ? 'Pick a tenure' : undefined}
+          aside={<FieldMarker id="tenureMonths" />}
         >
           <Controller
             control={control}
@@ -81,6 +87,7 @@ export function LoanStep({
           id={purpose.id}
           label={purpose.label}
           error={errors.purpose ? 'Pick a purpose' : undefined}
+          aside={<FieldMarker id="purpose" />}
         >
           <Select id={purpose.id} {...register('purpose')} defaultValue={defaults.purpose ?? ''}>
             <option value="" disabled>
