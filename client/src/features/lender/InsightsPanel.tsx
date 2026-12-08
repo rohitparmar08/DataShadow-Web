@@ -1,9 +1,19 @@
-import { bandLabel, STATES, ZONES, type StateCode, type Zone } from '@datashadow/shared';
+import {
+  bandLabel,
+  INCOME_BANDS,
+  INCOME_BANDS_COARSE,
+  STATES,
+  ZONES,
+  type StateCode,
+  type Zone,
+} from '@datashadow/shared';
 import { Info } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { SimpleBarChart, type BarDatum } from '../../components/SimpleBarChart';
 import { Card } from '../../components/ui';
 import { api, type LenderInsights, type RateEstimate } from '../../lib/api';
+
+const INCOME_ORDER = [...INCOME_BANDS, ...INCOME_BANDS_COARSE].map((b) => b.id as string);
 
 const pct = (x: number) => `${Math.round(x * 100)}%`;
 
@@ -99,7 +109,7 @@ export function InsightsPanel({
       <div className="grid gap-4 lg:grid-cols-2">
         <ChartCard
           title="Applications by income band"
-          data={toData(data.byIncomeBand, bandLabel)}
+          data={toData(data.byIncomeBand, bandLabel, INCOME_ORDER)}
         />
         <ChartCard
           title="Applications by region"
