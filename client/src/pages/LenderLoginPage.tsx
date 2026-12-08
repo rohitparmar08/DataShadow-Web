@@ -7,6 +7,7 @@ import { z } from 'zod';
 import { Button, Card, FieldShell, TextInput } from '../components/ui';
 import { ApiError, api } from '../lib/api';
 import { useLender } from '../stores/lender';
+import { usePageTitle } from '../lib/usePageTitle';
 
 const schema = z.object({
   email: z.string().email('Enter your work email'),
@@ -15,6 +16,7 @@ const schema = z.object({
 type Values = z.infer<typeof schema>;
 
 export function LenderLoginPage() {
+  usePageTitle('Lender sign in');
   const token = useLender((s) => s.token);
   const signIn = useLender((s) => s.signIn);
   const navigate = useNavigate();

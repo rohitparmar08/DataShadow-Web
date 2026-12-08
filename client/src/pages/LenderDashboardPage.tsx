@@ -7,6 +7,7 @@ import { ApiError, api } from '../lib/api';
 import type { ApplicationRecordDto } from '../lib/types';
 import { useLender } from '../stores/lender';
 import { InsightsPanel } from '../features/lender/InsightsPanel';
+import { usePageTitle } from '../lib/usePageTitle';
 
 type StatusFilter = '' | ApplicationRecordDto['status'];
 const FILTERS: { id: StatusFilter; label: string }[] = [
@@ -172,6 +173,7 @@ function Drawer({
 }
 
 export function LenderDashboardPage() {
+  usePageTitle('Lender');
   const token = useLender((s) => s.token);
   const name = useLender((s) => s.name);
   const signOut = useLender((s) => s.signOut);

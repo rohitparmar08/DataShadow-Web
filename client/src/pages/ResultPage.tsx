@@ -23,6 +23,7 @@ import { useClassification } from '../stores/classification';
 import { useDevice } from '../stores/device';
 import { useLocalResults } from '../stores/localResults';
 import { isEffectivelyOnline } from '../stores/network';
+import { usePageTitle } from '../lib/usePageTitle';
 
 function Row({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
   return (
@@ -329,6 +330,7 @@ function SendToLender({
 }
 
 export function ResultPage() {
+  usePageTitle('Your offer');
   const result = useApplication((s) => s.result);
   const statement = useLocalResults((s) => s.statement);
 

@@ -1,7 +1,9 @@
 import { Link } from 'react-router-dom';
 import { Card, PageHeader } from '../components/ui';
+import { usePageTitle } from '../lib/usePageTitle';
 
 export function NotFoundPage() {
+  usePageTitle('Page not found');
   return (
     <>
       <PageHeader title="Page not found">That link doesn’t go anywhere.</PageHeader>

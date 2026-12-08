@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { CategoryBadge, Card, PageHeader, TextArea, cx } from '../components/ui';
 import { HighlightedText } from '../features/apply/NotesInsight';
 import { PRESETS, type Preset } from '../features/playground/presets';
+import { usePageTitle } from '../lib/usePageTitle';
 
 const formSchema = z.array(
   z.object({
@@ -50,6 +51,7 @@ function analyse(kind: Preset['kind'], content: string): { rows?: FormRows; erro
 }
 
 export function PlaygroundPage() {
+  usePageTitle('Classifier Playground');
   const [presetId, setPresetId] = useState(PRESETS[0]!.id);
   const preset = PRESETS.find((p) => p.id === presetId)!;
   const [content, setContent] = useState(preset.content);
