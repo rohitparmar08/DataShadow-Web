@@ -3,6 +3,7 @@ import { DraftBanner } from '../components/DraftBanner';
 import { PrivacyPanel, PrivacySheet } from '../components/PrivacyPanel';
 import { TopBar } from '../components/TopBar';
 import { TraditionalBanner } from '../components/TraditionalBanner';
+import { UpdatePrompt } from '../components/UpdatePrompt';
 import { useClassificationSync } from '../lib/useClassificationSync';
 import { useStatementAnalysis } from '../lib/useStatementAnalysis';
 import { useApplication } from '../stores/application';
@@ -31,6 +32,7 @@ export function Layout() {
         Skip to content
       </a>
       <TopBar />
+      <UpdatePrompt />
       {lender ? (
         <main id="main" className="mx-auto max-w-7xl px-4 py-6">
           <Outlet />
