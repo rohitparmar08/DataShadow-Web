@@ -2,6 +2,10 @@
 
 DataShadow is a personal loan pre-check that does the sensitive work in your browser. You enter your identity details, income, a bank statement, the loan you want and optional health answers for loan cover. The browser classifies every field, decides where each computation runs, and sends the server only bands, a region code, a random token and a 3-character hash prefix. The server answers with pricing rules, and the browser turns them into an exact, personalised offer. A Traditional mode sends everything raw so you can compare the two side by side.
 
+**Live demo:** https://data-shadow-web-iota.vercel.app
+
+The API runs on a free server that sleeps when idle, so the first request can take up to a minute.
+
 All data in this project, including the three demo personas, is fake.
 
 ## The problem
