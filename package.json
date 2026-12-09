@@ -2,7 +2,7 @@
   "name": "datashadow",
   "version": "0.1.0",
   "private": true,
-  "author": "Ravi Kumar Prabudh",
+  "author": "Rohit Parmar",
   "type": "module",
   "workspaces": [
     "shared",
